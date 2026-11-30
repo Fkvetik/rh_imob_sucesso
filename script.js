@@ -697,6 +697,25 @@
         }
       })
       .catch(() => {});
+
+    // Aviso por e-mail dos leads de EMPRESA (contratação): dispara 1x por lead
+    // (flag na sessão), pra a RH IMOB receber o lead mesmo que a pessoa não
+    // aperte "enviar" no WhatsApp. Só empresa e só com telefone.
+    try {
+      if (tipo === 'empresa' && whatsapp) {
+        const flag = 'rhi_notif_' + base;
+        if (!sessionStorage.getItem(flag)) {
+          sessionStorage.setItem(flag, '1');
+          fetch('/api/notificar-lead', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+            body: JSON.stringify({
+              nome, whatsapp, empresa: row.empresa, cidade: row.cidade, cargo: row.cargo_vaga,
+              quantidade: row.quantidade, urgencia: row.urgencia, mensagem: row.mensagem, origem: row.origem
+            })
+          }).catch(() => {});
+        }
+      }
+    } catch (_) {}
   }
 
   function setupCompanyForm() {
