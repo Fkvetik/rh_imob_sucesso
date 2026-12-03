@@ -293,3 +293,27 @@ publica/agenda no **Postiz** (CLI, já autenticado) no @rh_imob. Integração IG
 `made_with_ai` (infográfico normalmente NÃO marca). Quando o pedido é "não
 depender de mim", entregar artes PRONTAS (nada de placeholders tipo modelo de
 depoimento com [NOME]/FOTO). Página "link na bio": `/ferramentas`.
+
+## Monitoramento & avisos (peças novas — não recriar)
+- **`api/health-check.js`** — verificador automático dos pontos críticos (banco de
+  vagas/leads NT, contatos no Coletor, chave Resend, chaves de servidor). Devolve
+  JSON; **manda e-mail de alerta** (Resend) só quando há falha E a chamada vem do
+  Vercel Cron (`x-vercel-cron`) ou com `?token=<LEADS_ADMIN_TOKEN>`. Agendado em
+  `vercel.json` → `crons` (diário, 11:00 UTC / 8h BRT). Teste: `GET /api/health-check`.
+- **`api/notificar-lead.js`** — avisa a RH IMOB por e-mail (Resend) quando entra
+  lead de **empresa/contratação**. Chamado por `script.js` (`saveLeadEmpresa`,
+  1x por lead via flag na sessão, só tipo empresa com telefone).
+- **Env na Vercel (projeto `rh-imob-sucesso`, id prj_agk8d2YJQnS8ocBQs1KwOthiKdFy):**
+  `RESEND_API_KEY` (chave de ENVIO do Resend), `LEAD_NOTIFY_EMAIL` (destino dos
+  avisos; hoje flucasvagas@gmail.com — em modo teste o Resend só entrega pro e-mail
+  da conta). Opcional futuro: verificar domínio rhimob.com.br no Resend p/ enviar de
+  `leads@rhimob.com.br` pra qualquer destino.
+
+## SEO (estado — já configurado, não refazer)
+- **Google Search Console:** domínio VERIFICADO (arquivo `googledc267645bf266e61.html`).
+  Sitemap `sitemap.xml` (índice) enviado e **Processado (283 páginas)**. Mantido só
+  esse (removidos registros com erro: itemap.xml, mercado-corretores, api/sitemap-news).
+- **IndexNow** (Bing/Yandex) automático nas vagas (`api/_indexnow.js`, chave
+  `/<KEY>.txt`). Páginas de cidade (corretor-<cidade>) são ricas (2.400+ palavras),
+  não são "página em massa". Pra acelerar no Google: Inspeção de URL → Solicitar
+  indexação (feito p/ /vagas/empresa/emccamp e /engelux).
