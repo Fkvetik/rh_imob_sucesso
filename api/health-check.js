@@ -78,11 +78,32 @@ export default async function handler(req, res) {
     const enviados24 = Number((re.headers.get('content-range') || '').split('/')[1] || 0);
     // falhas RECENTES (24h) — resto antigo não dispara alerta.
     // falha não grava enviado_em; usa enviar_apos (gravado ao enfileirar/retentar) como recência.
-    const rf = await fetch(`${COLETOR_URL}/rest/v1/email_fila?status=eq.falha&enviar_apos=gte.${encodeURIComponent(h24)}&select=motivo&order=id.desc&limit=5`, { headers: H, signal: withTimeout(7000) });
+    const rf = await fetch(`${COLETOR_URL}/rest/v1/email_fila?status=eq.falha&enviar_apos=gte.${encodeURIComponent(h24)}&select=motivo,login&order=id.desc&limit=20`, { headers: H, signal: withTimeout(7000) });
     let fal = await rf.json().catch(() => []);
     if (!Array.isArray(fal)) fal = [];
     const motivos = [...new Set(fal.map(f => (f.motivo || '').trim()).filter(Boolean))].slice(0, 3).join(' | ');
-    if (fal.length) throw new Error('Falhas recentes (24h): ' + (motivos || '(sem motivo)') + ` · enviados 24h: ${enviados24}`);
+    if (fal.length) {
+      // Diagnóstico: quais logins estão falhando e, para cada um, o estado da conexão do Gmail.
+      // Mostra só booleanos/e-mail — nunca o refresh token.
+      const logins = [...new Set(fal.map(f => (f.login || '').trim()).filter(Boolean))].slice(0, 6);
+      let diag = '';
+      if (logins.length) {
+        try {
+          const inList = logins.map(l => `"${l.replace(/"/g, '')}"`).join(',');
+          const ru = await fetch(`${COLETOR_URL}/rest/v1/usuarios?login=in.(${encodeURIComponent(inList)})&select=login,gmail_email,email_acesso,gmail_refresh_token`, { headers: H, signal: withTimeout(7000) });
+          const us = await ru.json().catch(() => []);
+          const byLogin = {};
+          if (Array.isArray(us)) us.forEach(u => { byLogin[u.login] = u; });
+          diag = ' · ' + logins.map(l => {
+            const u = byLogin[l];
+            if (!u) return `${l}: login não existe no banco`;
+            const temRefresh = !!(u.gmail_refresh_token && String(u.gmail_refresh_token).length > 10);
+            return `${l}: gmail=${temRefresh ? 'conectado' : 'SEM conexão'}, acesso=${u.email_acesso ? 'ok' : 'DESLIGADO'}${u.gmail_email ? ' (' + u.gmail_email + ')' : ''}`;
+          }).join(' | ');
+        } catch (_) { /* diagnóstico é best-effort */ }
+      }
+      throw new Error('Falhas recentes (24h): ' + (motivos || '(sem motivo)') + ` · enviados 24h: ${enviados24}` + diag);
+    }
     if (vencidos > 50) throw new Error(vencidos + ' pendentes vencidos acumulados — o cron pode não estar enviando');
     return `enviados 24h: ${enviados24}` + (vencidos ? ` · ${vencidos} na fila` : ' · fila vazia') + ' · sem falhas recentes';
   }));
