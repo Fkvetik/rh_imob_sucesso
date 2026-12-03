@@ -88,19 +88,28 @@ export default async function handler(req, res) {
       const logins = [...new Set(fal.map(f => (f.login || '').trim()).filter(Boolean))].slice(0, 6);
       let diag = '';
       if (logins.length) {
-        try {
-          const inList = logins.map(l => `"${l.replace(/"/g, '')}"`).join(',');
-          const ru = await fetch(`${COLETOR_URL}/rest/v1/usuarios?login=in.(${encodeURIComponent(inList)})&select=login,gmail_email,email_acesso,gmail_refresh_token`, { headers: H, signal: withTimeout(7000) });
-          const us = await ru.json().catch(() => []);
-          const byLogin = {};
-          if (Array.isArray(us)) us.forEach(u => { byLogin[u.login] = u; });
-          diag = ' · ' + logins.map(l => {
-            const u = byLogin[l];
-            if (!u) return `${l}: login não existe no banco`;
-            const temRefresh = !!(u.gmail_refresh_token && String(u.gmail_refresh_token).length > 10);
-            return `${l}: gmail=${temRefresh ? 'conectado' : 'SEM conexão'}, acesso=${u.email_acesso ? 'ok' : 'DESLIGADO'}${u.gmail_email ? ' (' + u.gmail_email + ')' : ''}`;
-          }).join(' | ');
-        } catch (_) { /* diagnóstico é best-effort */ }
+        const estadoDe = (u) => {
+          const temRefresh = !!(u.gmail_refresh_token && String(u.gmail_refresh_token).length > 10);
+          return `gmail=${temRefresh ? 'conectado' : 'SEM conexão'}, acesso=${u.email_acesso ? 'ok' : 'DESLIGADO'}${u.gmail_email ? ' (' + u.gmail_email + ')' : ''}`;
+        };
+        const partes = [];
+        for (const l of logins) {
+          try {
+            // 1) match EXATO (igual ao que o cron usa)
+            const re1 = await fetch(`${COLETOR_URL}/rest/v1/usuarios?login=eq.${encodeURIComponent(l)}&select=login,gmail_email,email_acesso,gmail_refresh_token&limit=1`, { headers: H, signal: withTimeout(6000) });
+            const ex = await re1.json().catch(() => []);
+            if (Array.isArray(ex) && ex.length) { partes.push(`${l}: ${estadoDe(ex[0])}`); continue; }
+            // 2) sem match exato — procura variantes (maiúscula/espaço/acento)
+            const re2 = await fetch(`${COLETOR_URL}/rest/v1/usuarios?login=ilike.*${encodeURIComponent(l.trim())}*&select=login,email_acesso,gmail_refresh_token&limit=3`, { headers: H, signal: withTimeout(6000) });
+            const vr = await re2.json().catch(() => []);
+            if (Array.isArray(vr) && vr.length) {
+              partes.push(`"${l}" sem match exato; parecido no banco: ${vr.map(u => `"${u.login}" (${estadoDe(u)})`).join(', ')}`);
+            } else {
+              partes.push(`"${l}": nenhum usuário com esse login (conta removida/renomeada?)`);
+            }
+          } catch (_) { partes.push(`${l}: (falha ao consultar)`); }
+        }
+        if (partes.length) diag = ' · ' + partes.join(' | ');
       }
       throw new Error('Falhas recentes (24h): ' + (motivos || '(sem motivo)') + ` · enviados 24h: ${enviados24}` + diag);
     }
