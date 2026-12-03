@@ -62,6 +62,25 @@ export default async function handler(req, res) {
     return 'configurada';
   }));
 
+  // 3b) Fila de e-mail (Novos Talentos) — enviada pelo email-cron via Gmail do
+  // operador. Mostra falhas recentes (motivo) e acúmulo de pendentes vencidos.
+  checks.push(await checar('Envio de e-mail (fila Novos Talentos)', async () => {
+    const KEY = process.env.COLETOR_SERVICE_KEY;
+    if (!KEY) throw new Error('COLETOR_SERVICE_KEY ausente');
+    const H = { apikey: KEY, Authorization: `Bearer ${KEY}` };
+    const agora = new Date().toISOString();
+    // pendentes já vencidos (deveriam ter saído)
+    const rp = await fetch(`${COLETOR_URL}/rest/v1/email_fila?status=eq.pendente&enviar_apos=lte.${encodeURIComponent(agora)}&select=id`, { headers: { ...H, Prefer: 'count=exact', Range: '0-0' }, signal: withTimeout(7000) });
+    const vencidos = Number((rp.headers.get('content-range') || '').split('/')[1] || 0);
+    // falhas recentes (pega o motivo)
+    const rf = await fetch(`${COLETOR_URL}/rest/v1/email_fila?status=eq.falha&select=motivo&order=id.desc&limit=5`, { headers: H, signal: withTimeout(7000) });
+    const fal = await rf.json().catch(() => []);
+    const motivos = Array.isArray(fal) ? [...new Set(fal.map(f => (f.motivo || '').trim()).filter(Boolean))].slice(0, 3).join(' | ') : '';
+    if (Array.isArray(fal) && fal.length) throw new Error('Falhas recentes no envio: ' + (motivos || '(sem motivo registrado)'));
+    if (vencidos > 50) throw new Error(vencidos + ' e-mails pendentes vencidos acumulados — o cron pode não estar enviando');
+    return (vencidos ? (vencidos + ' na fila (sem falhas)') : 'fila ok, sem falhas');
+  }));
+
   // 4) Chaves de servidor das vagas (admin/edição/notificação dependem delas)
   checks.push(await checar('Chaves de servidor (vagas/admin)', async () => {
     const faltando = ['SUPABASE_SERVICE_KEY', 'LEADS_ADMIN_TOKEN'].filter(k => !process.env[k]);
