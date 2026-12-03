@@ -1,0 +1,103 @@
+// GET /api/health-check — verificador automático da saúde do sistema.
+// Testa os pontos CRÍTICOS e, se algo falhar, avisa a RH IMOB por e-mail.
+// Roda sozinho 1x/dia pelo Vercel Cron (ver "crons" no vercel.json) — assim
+// um problema (como o e-mail de leads que quebrou) é DESCOBERTO pelo sistema,
+// não por acaso.
+//
+// Sempre devolve um JSON com cada checagem (ok/erro) — sem expor segredos.
+// Só dispara e-mail de alerta quando: há falha E a chamada veio do Cron do
+// Vercel (header x-vercel-cron) ou com ?token=<LEADS_ADMIN_TOKEN>. Isso evita
+// que visitas aleatórias na URL gerem e-mail à toa.
+
+const NT_URL = 'https://pufxvskozfdvfscqnays.supabase.co';      // vagas + leads
+const NT_KEY = 'sb_publishable_hYJDyj6C0f2uBZF__t35Yw_E1S9SIEj';
+const COLETOR_URL = 'https://lrejfhsomfxyaoshmpzz.supabase.co'; // contatos do site
+const COLETOR_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxyZWpmaHNvbWZ4eWFvc2htcHp6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYxMTQxNzIsImV4cCI6MjEwMTY5MDE3Mn0.FfdMC8jJaWGTUxDVIh5TVcXrRBIWAaMXX6HZNLIQ28Y';
+
+function send(res, status, obj) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(status).send(JSON.stringify(obj, null, 2));
+}
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+
+async function checar(nome, fn) {
+  try { const d = await fn(); return { nome, ok: true, detalhe: d || 'ok' }; }
+  catch (e) { return { nome, ok: false, detalhe: String(e && e.message || e).slice(0, 180) }; }
+}
+function withTimeout(ms) { return (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(ms) : undefined; }
+
+export default async function handler(req, res) {
+  const checks = [];
+
+  // 1) Banco de Vagas/Leads (NT) acessível
+  checks.push(await checar('Banco de Vagas e Leads (Supabase NT)', async () => {
+    const r = await fetch(`${NT_URL}/rest/v1/site_vagas_publicas?select=vaga_id&limit=1`, {
+      headers: { apikey: NT_KEY, Authorization: `Bearer ${NT_KEY}` }, signal: withTimeout(6000)
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return 'respondendo';
+  }));
+
+  // 2) Config de contatos (Coletor) — o número de WhatsApp dos leads sai daqui
+  checks.push(await checar('Contatos do site (Supabase Coletor)', async () => {
+    const r = await fetch(`${COLETOR_URL}/rest/v1/rpc/rpc_site_config`, {
+      method: 'POST', headers: { apikey: COLETOR_ANON, Authorization: `Bearer ${COLETOR_ANON}`, 'Content-Type': 'application/json' },
+      body: '{}', signal: withTimeout(6000)
+    });
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !d || d.ok !== true) throw new Error('RPC não respondeu ok');
+    return 'ok';
+  }));
+
+  // 3) Aviso de leads por e-mail (Resend) — o que quebrou e você só viu por acaso
+  checks.push(await checar('Aviso de leads por e-mail (Resend)', async () => {
+    if (!process.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY não configurada na Vercel');
+    const r = await fetch('https://api.resend.com/api-keys', {
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` }, signal: withTimeout(6000)
+    });
+    if (!r.ok) throw new Error('Chave Resend inválida (HTTP ' + r.status + ')');
+    return 'chave válida';
+  }));
+
+  // 4) Chaves de servidor das vagas (admin/edição/notificação dependem delas)
+  checks.push(await checar('Chaves de servidor (vagas/admin)', async () => {
+    const faltando = ['SUPABASE_SERVICE_KEY', 'LEADS_ADMIN_TOKEN'].filter(k => !process.env[k]);
+    if (faltando.length) throw new Error('Faltam na Vercel: ' + faltando.join(', '));
+    return 'configuradas';
+  }));
+
+  const falhas = checks.filter(c => !c.ok);
+  const saude = falhas.length === 0;
+
+  // Dispara alerta por e-mail só quando há falha e a chamada é confiável
+  // (Cron do Vercel ou token do admin). Best-effort.
+  const doCron = !!(req.headers && (req.headers['x-vercel-cron'] || req.headers['X-Vercel-Cron']));
+  const token = (req.query && req.query.token) || '';
+  const autorizadoAlerta = doCron || (process.env.LEADS_ADMIN_TOKEN && token === process.env.LEADS_ADMIN_TOKEN);
+  let alertaEnviado = false;
+
+  if (!saude && autorizadoAlerta && process.env.RESEND_API_KEY) {
+    const PARA = process.env.LEAD_NOTIFY_EMAIL || 'contato@rhimob.com.br';
+    const DE = process.env.LEAD_NOTIFY_FROM || 'RH IMOB Monitor <onboarding@resend.dev>';
+    const linhas = checks.map(c => `<tr><td style="padding:5px 10px">${c.ok ? '✅' : '❌'}</td><td style="padding:5px 10px"><b>${esc(c.nome)}</b><br><span style="color:#6f6283;font-size:12px">${esc(c.detalhe)}</span></td></tr>`).join('');
+    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto">
+      <div style="background:#7a0000;color:#fff;padding:16px 20px;border-radius:12px 12px 0 0">
+        <div style="font-size:12px;letter-spacing:.08em;font-weight:800">⚠️ ALERTA DO MONITOR RH IMOB</div>
+        <div style="font-size:18px;font-weight:900;margin-top:4px">${falhas.length} item(ns) com problema</div>
+      </div>
+      <div style="border:1px solid #eee;border-top:none;border-radius:0 0 12px 12px;padding:12px 16px">
+        <table style="width:100%;border-collapse:collapse;font-size:14px">${linhas}</table>
+        <p style="color:#8c809d;font-size:12px;margin-top:12px">Verificação automática diária · https://www.rhimob.com.br/api/health-check</p>
+      </div></div>`;
+    try {
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: DE, to: [PARA], subject: `⚠️ RH IMOB: ${falhas.length} problema(s) detectado(s) no sistema`, html })
+      });
+      alertaEnviado = true;
+    } catch (_) {}
+  }
+
+  return send(res, saude ? 200 : 503, { saude: saude ? 'ok' : 'com_falhas', falhas: falhas.length, alertaEnviado, checks, em: new Date().toISOString() });
+}
