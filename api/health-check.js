@@ -50,14 +50,16 @@ export default async function handler(req, res) {
     return 'ok';
   }));
 
-  // 3) Aviso de leads por e-mail (Resend) — o que quebrou e você só viu por acaso
+  // 3) Aviso de leads por e-mail (Resend) — o que quebrou e você só viu por acaso.
+  // A chave de ENVIO não pode listar/validar via API (precisa de full access), e
+  // mandar e-mail de teste todo dia seria spam. Então aqui confere se está
+  // configurada e com formato válido; o envio real é exercitado a cada lead.
   checks.push(await checar('Aviso de leads por e-mail (Resend)', async () => {
-    if (!process.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY não configurada na Vercel');
-    const r = await fetch('https://api.resend.com/api-keys', {
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` }, signal: withTimeout(6000)
-    });
-    if (!r.ok) throw new Error('Chave Resend inválida (HTTP ' + r.status + ')');
-    return 'chave válida';
+    const k = process.env.RESEND_API_KEY || '';
+    if (!k) throw new Error('RESEND_API_KEY não configurada na Vercel');
+    if (!/^re_[A-Za-z0-9_]{10,}$/.test(k.trim())) throw new Error('RESEND_API_KEY com formato inesperado (confira se não há espaços/aspas)');
+    if (!process.env.LEAD_NOTIFY_EMAIL) throw new Error('LEAD_NOTIFY_EMAIL não configurada (destino do aviso)');
+    return 'configurada';
   }));
 
   // 4) Chaves de servidor das vagas (admin/edição/notificação dependem delas)
