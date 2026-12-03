@@ -69,16 +69,22 @@ export default async function handler(req, res) {
     if (!KEY) throw new Error('COLETOR_SERVICE_KEY ausente');
     const H = { apikey: KEY, Authorization: `Bearer ${KEY}` };
     const agora = new Date().toISOString();
+    const h24 = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     // pendentes já vencidos (deveriam ter saído)
     const rp = await fetch(`${COLETOR_URL}/rest/v1/email_fila?status=eq.pendente&enviar_apos=lte.${encodeURIComponent(agora)}&select=id`, { headers: { ...H, Prefer: 'count=exact', Range: '0-0' }, signal: withTimeout(7000) });
     const vencidos = Number((rp.headers.get('content-range') || '').split('/')[1] || 0);
-    // falhas recentes (pega o motivo)
-    const rf = await fetch(`${COLETOR_URL}/rest/v1/email_fila?status=eq.falha&select=motivo&order=id.desc&limit=5`, { headers: H, signal: withTimeout(7000) });
-    const fal = await rf.json().catch(() => []);
-    const motivos = Array.isArray(fal) ? [...new Set(fal.map(f => (f.motivo || '').trim()).filter(Boolean))].slice(0, 3).join(' | ') : '';
-    if (Array.isArray(fal) && fal.length) throw new Error('Falhas recentes no envio: ' + (motivos || '(sem motivo registrado)'));
-    if (vencidos > 50) throw new Error(vencidos + ' e-mails pendentes vencidos acumulados — o cron pode não estar enviando');
-    return (vencidos ? (vencidos + ' na fila (sem falhas)') : 'fila ok, sem falhas');
+    // enviados nas últimas 24h (prova de que os disparos estão acontecendo)
+    const re = await fetch(`${COLETOR_URL}/rest/v1/email_fila?status=eq.enviado&enviado_em=gte.${encodeURIComponent(h24)}&select=id`, { headers: { ...H, Prefer: 'count=exact', Range: '0-0' }, signal: withTimeout(7000) });
+    const enviados24 = Number((re.headers.get('content-range') || '').split('/')[1] || 0);
+    // falhas RECENTES (24h) — resto antigo não dispara alerta.
+    // falha não grava enviado_em; usa enviar_apos (gravado ao enfileirar/retentar) como recência.
+    const rf = await fetch(`${COLETOR_URL}/rest/v1/email_fila?status=eq.falha&enviar_apos=gte.${encodeURIComponent(h24)}&select=motivo&order=id.desc&limit=5`, { headers: H, signal: withTimeout(7000) });
+    let fal = await rf.json().catch(() => []);
+    if (!Array.isArray(fal)) fal = [];
+    const motivos = [...new Set(fal.map(f => (f.motivo || '').trim()).filter(Boolean))].slice(0, 3).join(' | ');
+    if (fal.length) throw new Error('Falhas recentes (24h): ' + (motivos || '(sem motivo)') + ` · enviados 24h: ${enviados24}`);
+    if (vencidos > 50) throw new Error(vencidos + ' pendentes vencidos acumulados — o cron pode não estar enviando');
+    return `enviados 24h: ${enviados24}` + (vencidos ? ` · ${vencidos} na fila` : ' · fila vazia') + ' · sem falhas recentes';
   }));
 
   // 4) Chaves de servidor das vagas (admin/edição/notificação dependem delas)
