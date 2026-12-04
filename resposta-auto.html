@@ -107,8 +107,8 @@
     function renderIntencoes(arr){
       document.getElementById('intencoes').innerHTML = (arr||[]).map(function(it, i){
         var chave = it.chave || ('intencao_'+i);
-        return '<div class="card" data-chave="'+esc(chave)+'">'
-          + '<div class="int-head"><span class="int-chave">'+esc(chave)+'</span>'
+        return '<div class="card intc-card" draggable="true" data-chave="'+esc(chave)+'" style="cursor:default">'
+          + '<div class="int-head"><span class="int-chave"><span class="drag-h" title="Arraste para ordenar" style="cursor:grab;margin-right:6px">⠿</span>'+esc(chave)+'</span>'
           + '<span><label class="chk" style="display:inline-flex;margin-right:10px"><input type="checkbox" class="f-ativa"'+(it.ativa!==false?' checked':'')+'/> ativa</label>'
           + '<button type="button" class="f-rm" style="background:none;border:none;color:#ff9a9a;font-size:12px;cursor:pointer">remover</button></span></div>'
           + '<label>Quando o lead… (rótulo)</label><input class="f-label" value="'+esc(it.label||'')+'"/>'
@@ -125,7 +125,27 @@
           renderIntencoes(arr2);
         });
       });
+      // Arrastar para ordenar (igual à bolha).
+      document.querySelectorAll('#intencoes .intc-card').forEach(function(card){
+        card.addEventListener('dragstart', function(e){ _dragChave = card.dataset.chave; card.style.opacity = '0.5'; });
+        card.addEventListener('dragend', function(){ card.style.opacity = ''; });
+        card.addEventListener('dragover', function(e){ e.preventDefault(); card.style.borderColor = '#ff7a1a'; });
+        card.addEventListener('dragleave', function(){ card.style.borderColor = ''; });
+        card.addEventListener('drop', function(e){
+          e.preventDefault(); card.style.borderColor = '';
+          if (!_dragChave || _dragChave === card.dataset.chave) return;
+          var arr = coletarIntencoes();
+          var from = arr.findIndex(function(x){ return x.chave === _dragChave; });
+          var to = arr.findIndex(function(x){ return x.chave === card.dataset.chave; });
+          if (from < 0 || to < 0) return;
+          var moved = arr.splice(from, 1)[0];
+          arr.splice(to, 0, moved);
+          _dragChave = null;
+          renderIntencoes(arr);
+        });
+      });
     }
+    var _dragChave = null;
     function coletarIntencoes(){
       return Array.prototype.map.call(document.querySelectorAll('#intencoes .card'), function(c, i){
         return {
