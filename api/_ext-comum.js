@@ -22,6 +22,23 @@ export const RHI = {
   service: () => process.env.RHI_SUPABASE_SERVICE_KEY
 };
 
+// Nome da empresa a partir da conta vinculada (usuarios.conta_id_plataforma
+// -> nt_contas.nome_conta, no projeto NT). Devolve '' se não houver vínculo
+// ou se a busca falhar (nunca quebra o fluxo de envio).
+export async function empresaDaConta(contaId) {
+  const id = String(contaId || '').trim();
+  if (!id) return '';
+  const key = NT.service();
+  if (!key) return '';
+  try {
+    const r = await fetch(`${NT.url}/rest/v1/nt_contas?conta_id=eq.${encodeURIComponent(id)}&select=nome_conta&limit=1`,
+      { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    if (!r.ok) return '';
+    const d = await r.json().catch(() => null);
+    return (Array.isArray(d) && d[0] && String(d[0].nome_conta || '').trim()) || '';
+  } catch { return ''; }
+}
+
 // A extensão chama de chrome-extension://..., então precisa de CORS.
 // Liberar qualquer origem é seguro aqui: nada funciona sem token válido.
 export function cors(req, res) {

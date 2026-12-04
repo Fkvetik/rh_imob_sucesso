@@ -1,7 +1,7 @@
 // Fase 3a — status da conexão do Gmail da conta (pra tela mostrar conectado/limite).
 // POST { token } -> { ok, email_acesso, conectado, gmail_email, limite_dia, enviados_hoje }
 
-import { cors, send, lerCorpo, COLETOR } from './_ext-comum.js';
+import { cors, send, lerCorpo, COLETOR, empresaDaConta } from './_ext-comum.js';
 
 export default async function handler(req, res) {
   if (cors(req, res)) return;
@@ -16,6 +16,8 @@ export default async function handler(req, res) {
     });
     const d = await r.json().catch(() => null);
     if (!d || d.ok !== true) return send(res, 401, { ok: false, error: (d && d.error) || 'Sessão inválida.' });
+    // nome da empresa = conta vinculada (nt_contas), pra tela pre-preencher
+    d.empresa = (await empresaDaConta(d.conta_id_plataforma)) || d.empresa_msg || '';
     return send(res, 200, d);
   } catch (e) {
     return send(res, 502, { ok: false, error: 'Falha ao consultar o status.' });

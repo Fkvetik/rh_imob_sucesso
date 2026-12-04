@@ -481,7 +481,7 @@
           // Pré-preenche remetente/empresa com a config da conta (editável)
           var fR = document.getElementById('fRemetente'), fE = document.getElementById('fEmpresa');
           if (fR && !fR.value.trim() && d.nome_operador) fR.value = d.nome_operador;
-          if (fE && !fE.value.trim() && d.empresa_msg) fE.value = d.empresa_msg;
+          if (fE && !fE.value.trim() && (d.empresa || d.empresa_msg)) fE.value = d.empresa || d.empresa_msg;
           if (typeof atualizarPrevia === 'function') atualizarPrevia();
         } else { st.textContent = 'Gmail: não conectado'; }
         atualizarBotaoEnviar();
