@@ -245,9 +245,11 @@
       var total = LEADS.length;
       var recuperar = LEADS.filter(function(l){ return !l.enviou_whatsapp; }).length;
       var comTel = LEADS.filter(function(l){ return soDigitos(l.whatsapp); }).length;
+      var pendentes = LEADS.filter(function(l){ return l.status !== 'atendido'; }).length;
       document.getElementById('stats').innerHTML =
         '<div class="stat"><strong>'+total+'</strong><span>Leads capturados</span></div>' +
         '<div class="stat"><strong>'+comTel+'</strong><span>Com telefone</span></div>' +
+        '<div class="stat alerta"><strong>'+pendentes+'</strong><span>Pendentes de atendimento</span></div>' +
         '<div class="stat alerta"><strong>'+recuperar+'</strong><span>Para recuperar</span></div>';
 
       var arr = FILTRO==='recuperar' ? LEADS.filter(function(l){return !l.enviou_whatsapp;}) : LEADS;
@@ -272,16 +274,33 @@
             '<div><p class="lead-nome">'+esc(l.nome||'(sem nome)')+'</p>' +
               '<p class="lead-meta">'+fmtData(l.created_at)+' · '+esc(l.whatsapp||'sem telefone')+'</p></div>' +
             (sup ? '<span class="badge rec">🛟 Pedido de suporte</span>' : '<span class="badge '+(rec?'rec':'ok')+'">'+(rec?'NÃO enviou — recuperar':'Enviou WhatsApp')+'</span>') +
+            (l.session_id ? '<span class="badge '+(l.status==='atendido'?'ok':'rec')+'" style="margin-left:6px">'+(l.status==='atendido'?'✓ Atendido':'● Pendente')+'</span>' : '') +
           '</div>' +
           (campos?'<div class="lead-grid">'+campos+'</div>':'') +
           '<div class="lead-actions">' +
             (num?'<a class="wa-btn'+(rec?' rec':'')+'" target="_blank" rel="noopener" href="https://api.whatsapp.com/send?phone='+num+'&text='+msg+'"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12c0 2.1.6 4.1 1.5 5.8L0 24l6.3-1.6C8 23.4 10 24 12 24c6.6 0 12-5.4 12-12S18.6 0 12 0z"/></svg>'+(sup?'Responder no WhatsApp':rec?'Recuperar no WhatsApp':'Falar no WhatsApp')+'</a>':'<span class="lead-meta">Sem telefone para contato</span>') +
+            (l.session_id ? '<button type="button" onclick="marcarStatus(this,\''+esc(l.session_id)+'\',\''+(l.status==='atendido'?'pendente':'atendido')+'\')" style="border:1px solid '+(l.status==='atendido'?'#c9bdeb':'#1fb978')+';background:'+(l.status==='atendido'?'#fff':'#1fb978')+';color:'+(l.status==='atendido'?'#6f6283':'#fff')+';font-weight:700;font-size:13px;padding:8px 14px;border-radius:9px;cursor:pointer">'+(l.status==='atendido'?'↩ Reabrir':'✓ Marcar atendido')+'</button>' : '') +
             '<button type="button" class="del-btn" onclick="excluirLead(this,'+(l.session_id?"'"+esc(l.session_id)+"'":'null')+','+(l.id?"'"+esc(l.id)+"'":'null')+')">Excluir</button>' +
           '</div>' +
         '</div>';
       }).join('');
     }
     function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+    async function marcarStatus(btn, sessionId, novo){
+      if(!sessionId) return;
+      var txt = btn.textContent; btn.disabled = true; btn.textContent = '...';
+      try{
+        var r = await fetch('/api/leads?token='+encodeURIComponent(TOKEN), {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ acao: 'marcar_status', session_id: sessionId, status: novo })
+        });
+        var j = await r.json();
+        if(!r.ok || j.error){ alert('Erro ao salvar: '+(j.message||'tente novamente.')); btn.disabled=false; btn.textContent=txt; return; }
+        LEADS.forEach(function(l){ if(l.session_id===sessionId) l.status = novo; });
+        render();
+      }catch(e){ alert('Erro de conexão.'); btn.disabled=false; btn.textContent=txt; }
+    }
 
     async function excluirLead(btn, sessionId, id){
       if(!confirm('Excluir este lead? Essa ação não pode ser desfeita.')) return;

@@ -29,6 +29,22 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     try {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+
+      // Marca o lead como atendido/pendente (controle de follow-up).
+      if (body.acao === 'marcar_status') {
+        const sid = (body.session_id || '').trim();
+        const status = (body.status === 'atendido') ? 'atendido' : 'pendente';
+        if (!sid) { res.status(400).send(JSON.stringify({ error: 'validacao', message: 'session_id é obrigatório.' })); return; }
+        const up = await fetch(`${SB_URL}/rest/v1/site_lead_status`, {
+          method: 'POST',
+          headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({ session_id: sid, status, atualizado_em: new Date().toISOString(), por: 'painel' })
+        });
+        if (!up.ok) { const t = await up.text().catch(() => ''); res.status(502).send(JSON.stringify({ error: 'supabase', status: up.status, message: t.slice(0, 300) })); return; }
+        res.status(200).send(JSON.stringify({ ok: true, status }));
+        return;
+      }
+
       if (body.acao !== 'excluir_lead') {
         res.status(400).send(JSON.stringify({ error: 'acao_invalida', message: 'Ação desconhecida: ' + body.acao }));
         return;
@@ -100,6 +116,16 @@ export default async function handler(req, res) {
     }
     const leads = [...porSessao.values(), ...semSessao]
       .sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at)));
+
+    // Anexa o status de atendimento (a tabela só tem linhas dos já marcados;
+    // o resto é 'pendente' por padrão).
+    try {
+      const rs = await fetch(`${SB_URL}/rest/v1/site_lead_status?select=session_id,status&limit=5000`, { headers });
+      const st = rs.ok ? await rs.json().catch(() => []) : [];
+      const map = {};
+      (Array.isArray(st) ? st : []).forEach(x => { map[x.session_id] = x.status; });
+      leads.forEach(l => { l.status = (l.session_id && map[l.session_id]) || 'pendente'; });
+    } catch (_) { leads.forEach(l => { l.status = l.status || 'pendente'; }); }
 
     res.status(200).send(JSON.stringify({ ok: true, count: leads.length, leads }));
   } catch (e) {
