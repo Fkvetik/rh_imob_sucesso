@@ -38,7 +38,9 @@ export default async function handler(req, res) {
   const ilike = (campo, v) => { v = String(v || '').trim(); return v ? `&${campo}=ilike.*${encodeURIComponent(v)}*` : ''; };
   const pedido = Math.max(1, Math.min(TETO_LISTA, parseInt(body.limite, 10) || TETO_LISTA));
 
-  let url = `${NT.url}/rest/v1/nt_talentos?select=*&email=not.is.null&order=cidade.asc&limit=${pedido}`
+  // só as colunas usadas (abaixo) — evita puxar a linha inteira (economiza egress)
+  const COLS = 'talento_key,primeiro_nome,nome,email,cidade,estado_uf,bairro,regiao_macro,micro_regiao,cargo,faixa_idade';
+  let url = `${NT.url}/rest/v1/nt_talentos?select=${COLS}&email=not.is.null&order=cidade.asc&limit=${pedido}`
     + ilike('cidade', body.cidade)
     + ilike('regiao_macro', body.regiao)
     + ilike('micro_regiao', body.micro)
