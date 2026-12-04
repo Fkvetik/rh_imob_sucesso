@@ -210,7 +210,7 @@ function menuFerramentas(){
 }
 function planoExtensao(){lead.ferramenta="Extensão RH IMOB Aceleradora (R$ 999)";
   bot("Ótima escolha pra quem quer escala. A **extensão RH IMOB Aceleradora** roda no seu Chrome já integrada ao banco e faz a captação e a abordagem no automático — Instagram, site do CRECI e outras ferramentas, com as mensagens saindo no WhatsApp e os retornos caindo num funil. E ela não para: trabalha com 2 operadores direto.",function(){
-    bot("Fica **R$ 999/mês** no mensal — ou mais em conta no semestral (**R$ 899/mês**) e no anual (**R$ 799/mês**). Vem com **2 acessos** e as **bases de corretores e novos talentos já inclusas**. É o passo de quem quer volume com previsibilidade, sem depender de gente garimpando o dia todo. [Conhecer a ferramenta →](/extensao-recrutadora)",function(){
+    bot("Fica **R$ 999/mês** no mensal — ou mais em conta no semestral (**R$ 899/mês**) e no anual (**R$ 799/mês**). Vem com **1 acesso** por assinatura (acessos adicionais com 10% de desconto) e as **bases de corretores e novos talentos já inclusas**. É o passo de quem quer volume com previsibilidade, sem depender de gente garimpando o dia todo. [Conhecer a ferramenta →](/extensao-recrutadora)",function(){
       setChips([{label:"Quero a extensão",cls:"primary",go:escolheuFerramenta},
                 {label:"Ver o banco manual antes",go:bancosManuais},
                 {label:"Seguir pra operação completa",go:paraOperacao}]);
@@ -344,7 +344,7 @@ function responderLivre_(t,cb){var s=norm_(t);var H=function(re){return re.test(
   if(H(/plataforma|conhecer as (plataforma|ferramenta|opcoe)|quero conhecer|quais.*(plataforma|ferramenta|opcoe)|ver as (plataforma|ferramenta)/)){
     bot("Com prazer! Dá pra você mesmo tocar a captação com as nossas opções:\n• **Banco (manual)** — **Novos Talentos** R$ 249 (já assina a Catho) / R$ 649, e **Corretor com CRECI** a partir de R$ 499.\n• **Extensão RH IMOB Aceleradora (automatizada)** — **R$ 999/mês**: já integrada ao banco, capta e aborda sozinha, sem parar. [Ver tudo →](/plataformas)",cb);return;}
   if(H(/(extensao|aceleradora).*(preco|valor|custa|quanto|mensal)|(preco|valor|custa|quanto).*(extensao|aceleradora)/)){
-    bot("A **extensão RH IMOB Aceleradora** fica **R$ 999/mês** (R$ 899/mês no semestral, R$ 799/mês no anual), com **2 acessos** e as bases de corretores e novos talentos já inclusas. Ela roda integrada ao banco, captando e abordando sozinha. [Conhecer →](/extensao-recrutadora)",cb);return;}
+    bot("A **extensão RH IMOB Aceleradora** fica **R$ 999/mês** (R$ 899/mês no semestral, R$ 799/mês no anual), com **1 acesso** por assinatura (adicionais com 10% de desconto) e as bases de corretores e novos talentos já inclusas. Ela roda integrada ao banco, captando e abordando sozinha. [Conhecer →](/extensao-recrutadora)",cb);return;}
   if(H(/catho/)||(H(/(banco|plataforma|manual)/)&&H(/preco|valor|custa|quanto|mensal/)&&!H(/operacao/))){
     bot("No **banco** (manual — você/seu time filtra e aborda): **Novos Talentos R$ 249/mês** se você já assina a Catho, ou **R$ 649/mês** com acesso completo. **Corretor com CRECI** a partir de **R$ 499/mês**, por volume de contatos. [Ver →](/plataformas)",cb);return;}
   if(H(/caro|barato|desconto|cabe no bolso|sem grana|pouco dinheiro|apertad|economiz/)){
@@ -358,7 +358,7 @@ function responderLivre_(t,cb){var s=norm_(t);var H=function(re){return re.test(
   if((H(/diferenca/)&&H(/banco|extensao|manual|automat/))||H(/banco ou extensao|extensao ou banco|manual ou automat|qual a melhor|o que vale mais|melhor opcao/)){
     bot("Resumo: o **banco** é a entrada manual — você acessa a base e o seu time filtra e aborda (menor investimento). A **extensão** é o passo de escala — já integrada ao banco, capta e aborda sozinha e não para (2 operadores rendem 5–6 pessoas na mão). Banco pra testar/volume baixo; extensão pra consistência mês a mês.",cb);return;}
   if(H(/como.*(extensao|aceleradora|automat)|(extensao|aceleradora).*(funciona|roda|trabalha)/)){
-    bot("A extensão roda no Chrome **já integrada ao banco**: capta corretores e novos talentos (Instagram, site do CRECI e outras ferramentas), manda as primeiras mensagens no WhatsApp com modelos prontos e organiza os retornos num funil. Você entra só pra conversar com quem respondeu. Vem com 2 acessos.",cb);return;}
+    bot("A extensão roda no Chrome **já integrada ao banco**: capta corretores e novos talentos (Instagram, site do CRECI e outras ferramentas), manda as primeiras mensagens no WhatsApp com modelos prontos e organiza os retornos num funil. Você entra só pra conversar com quem respondeu. Vem com 1 acesso por assinatura; acessos adicionais têm 10% de desconto.",cb);return;}
   if(H(/como (funciona|e|sera|seria|voces|trabalha|opera)|funciona como|processo de voces|como que (funciona|e)|me explica como|como e a operacao|passo a passo/)){
     bot("Funciona assim: a gente **capta e qualifica** os profissionais por região (Instagram, site do CRECI, Catho e Google Maps), **aborda no WhatsApp** e entrega só quem tem fit — já em **entrevista**, online ou presencial. Você entrevista e decide. Em São Paulo a nossa equipe faz tudo pra você; se preferir operar por conta, tem o **banco + a extensão**.",cb);return;}
   if(H(/clt|pj|vinculo|carteira|contrato de trabalho|registro|autonomo|comissionad/)){

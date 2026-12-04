@@ -53,7 +53,8 @@ Não inventar nem contradizer os preços dessas páginas.
     **R$ 249/mês** se já assina a Catho · **R$ 649/mês** acesso completo.
 - **Extensão RH IMOB Aceleradora** (Chrome) = **a operação automatizada, integrada ao banco**
   (NÃO à Catho). Capta e aborda sozinha (Instagram, site do CRECI, outras), WhatsApp + CRM,
-  **não para**: 2 operadores ≈ 5–6 pessoas abordando na mão. **2 acessos** e **bases inclusas**.
+  **não para**: 2 operadores ≈ 5–6 pessoas abordando na mão. **1 acesso por assinatura**
+  (acessos adicionais do mesmo plano com **10% de desconto**, em qualquer etapa) e **bases inclusas**.
   Preço: **R$ 999/mês** · semestral R$ 899/mês · anual R$ 799/mês. Página `/extensao-recrutadora`.
   Store: `chromewebstore.google.com/detail/fkcpnophipbcicdbadekbhogihfkplmb`.
   (Catho: quem tem Catho mexe no link/filtro/atualiza; quem não tem, a RH IMOB põe um link e
@@ -175,7 +176,8 @@ Gerente/SDR/outro pulam o fork (banco/extensão não localizam esses perfis) e s
 - Corretor/novos talentos **em SP, operação completa:** tem assistente/RH pro retorno →
   **R$ 1.999**; sem estrutura → **R$ 3.499** (assistente dedicada + headhunter).
 - **Ferramentas (qualquer região):** banco manual (NT R$ 249/649, Corretor CRECI a partir de
-  R$ 499) **×** extensão automatizada **R$ 999/mês** (899 semestral / 799 anual, 2 acessos,
+  R$ 499) **×** extensão automatizada **R$ 999/mês** (899 semestral / 799 anual, 1 acesso por
+  assinatura — adicionais com 10% OFF,
   bases inclusas). Pitch sutil: banco = entrada enxuta; extensão = sustentabilidade/escala.
 - **Fora de SP:** operação com equipe não atende → caminho é banco + extensão.
 - **6+/mês:** dimensionado por **operadora dedicada** (R$ 3.500/mês cada, com ferramentas/acessos):
