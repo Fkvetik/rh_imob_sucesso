@@ -1148,6 +1148,15 @@ async function loadAcessoEmail() {
   } catch (_) { EMAIL_ACESSO = null; }
 }
 
+// Resposta automatizada no WhatsApp (Fase 1). null = SQL ainda não rodou.
+let RESPOSTA_AUTO = null;
+async function loadAcessoRespostaAuto() {
+  try {
+    const r = await rpc("rpc_admin_resposta_auto_acesso", { p_admin_password: ADMIN_PASS });
+    RESPOSTA_AUTO = r && r.ok ? new Set(r.contas || []) : null;
+  } catch (_) { RESPOSTA_AUTO = null; }
+}
+
 async function loadUsuarios() {
   try {
     const [resp] = await Promise.all([
@@ -1156,7 +1165,8 @@ async function loadUsuarios() {
       loadFiltrosAtrasados(),
       loadAcessoCreciCidade(),
       loadAcessoCatho(),
-      loadAcessoEmail()
+      loadAcessoEmail(),
+      loadAcessoRespostaAuto()
     ]);
     if (!resp.ok) { alert("Sessão expirou: " + resp.error); location.reload(); return; }
     renderUsuarios(resp.usuarios || []);
@@ -1202,6 +1212,7 @@ function renderUsuarios(list) {
         <button data-login="${esc(u.login)}" class="ghost filtrosBtn" style="padding:4px 8px;font-size:11px">📋 Filtros</button>
         ${ACESSO_CATHO ? `<button data-login="${esc(u.login)}" data-ligado="${ACESSO_CATHO.has(u.login) ? '1' : ''}" class="${ACESSO_CATHO.has(u.login) ? 'secondary' : 'ghost'} cathoBtn" style="padding:4px 8px;font-size:11px" title="Mostra a aba Catho em Contatos. Oculta por padrão — parceiros usam só Minha lista (CSV).">🗂 Catho: ${ACESSO_CATHO.has(u.login) ? 'liberada' : 'não'}</button>` : ''}
         ${EMAIL_ACESSO ? `<button data-login="${esc(u.login)}" data-ligado="${EMAIL_ACESSO.has(u.login) ? '1' : ''}" class="${EMAIL_ACESSO.has(u.login) ? 'secondary' : 'ghost'} emailBtn" style="padding:4px 8px;font-size:11px" title="Libera a ferramenta de disparo de e-mail (Banco de Novos Talentos) para este login.">📧 E-mail: ${EMAIL_ACESSO.has(u.login) ? 'liberado' : 'não'}</button>${EMAIL_ACESSO.has(u.login) ? `<button data-login="${esc(u.login)}" data-limite="${EMAIL_ACESSO.get(u.login)}" class="ghost emailLimiteBtn" style="padding:4px 8px;font-size:11px" title="Quantos e-mails por dia esta conta pode enviar">✏️ ${EMAIL_ACESSO.get(u.login)}/dia</button>` : ''}` : ''}
+        ${RESPOSTA_AUTO ? `<button data-login="${esc(u.login)}" data-ligado="${RESPOSTA_AUTO.has(u.login) ? '1' : ''}" class="${RESPOSTA_AUTO.has(u.login) ? 'secondary' : 'ghost'} respAutoBtn" style="padding:4px 8px;font-size:11px" title="Libera o motor de resposta automatizada no WhatsApp (sugerir/auto) para este login.">🤖 Resposta auto: ${RESPOSTA_AUTO.has(u.login) ? 'liberada' : 'não'}</button>` : ''}
         ${ACESSO_CRECI_CIDADE ? (() => { const pl = CRECI_IG_PLANOS[ACESSO_CRECI_CIDADE[u.login]] ? ACESSO_CRECI_CIDADE[u.login] : 'gratis', P = CRECI_IG_PLANOS[pl]; return `<button data-login="${esc(u.login)}" data-prox="${P.prox}" class="${P.classe} creciCidadeBtn" style="padding:4px 8px;font-size:11px" title="${P.dica}">📍 CRECI + Instagram: ${P.rot}</button>`; })() : ''}
         <button data-login="${esc(u.login)}" data-conta="${esc(u.conta_id_plataforma||'')}" class="ghost resumoBtn" style="padding:4px 8px;font-size:11px" title="Resumo do período para mandar ao cliente (imprime ou salva em PDF)">📊 Resumo</button>
         <button data-login="${esc(u.login)}" data-nome="${esc(u.nome_operador||u.login)}" class="ghost novaContagemBtn" style="padding:4px 8px;font-size:11px" title="Zera os números do funil deste operador para medir uma nova fase. Não apaga leads nem conversas.">↺ Nova contagem</button>
@@ -1249,6 +1260,19 @@ function renderUsuarios(list) {
         const r = await rpc("rpc_admin_email_acesso", { p_admin_password: ADMIN_PASS, p_login: btn.dataset.login, p_ligar: ligar });
         if (!r || !r.ok) throw new Error((r && r.error) || "Não foi possível salvar");
         EMAIL_ACESSO = new Map((r.contas || []).map(c => [c.login, c.limite]));
+        renderUsuarios(USUARIOS_COLETOR_CACHE);
+      } catch (e) { alert(e.message); btn.disabled = false; }
+    });
+  });
+  // Resposta automatizada: liberar/bloquear o motor de resposta por login.
+  tbody.querySelectorAll(".respAutoBtn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const ligar = !btn.dataset.ligado;
+      btn.disabled = true;
+      try {
+        const r = await rpc("rpc_admin_resposta_auto_acesso", { p_admin_password: ADMIN_PASS, p_login: btn.dataset.login, p_ligar: ligar });
+        if (!r || !r.ok) throw new Error((r && r.error) || "Não foi possível salvar");
+        RESPOSTA_AUTO = new Set(r.contas || []);
         renderUsuarios(USUARIOS_COLETOR_CACHE);
       } catch (e) { alert(e.message); btn.disabled = false; }
     });
