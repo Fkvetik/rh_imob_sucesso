@@ -259,6 +259,9 @@ function renderVaga(v, slug, FALLBACK_WA) {
       .vg-sticky{display:inline-flex;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:95;justify-content:center;border-radius:14px;box-shadow:0 10px 30px rgba(37,211,102,.38)}
       body{padding-bottom:88px}
     }
+    /* Reforço de confiança sob o CTA principal */
+    .vg-reassure{display:flex;align-items:center;gap:8px;margin:12px 0 0;color:var(--muted);font-size:13.5px;font-weight:600}
+    .vg-reassure svg{flex:none;color:#25d366}
   </style>
 </head>
 <body>
@@ -291,6 +294,10 @@ function renderVaga(v, slug, FALLBACK_WA) {
             Candidatar-se pelo WhatsApp
           </a>
         </div>
+        <p class="vg-reassure">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          Leva uns 30 segundos · a mensagem já vai pronta, você só revisa e envia.
+        </p>
         <div class="vg-form-alt">
           <button type="button" class="vg-form-toggle" onclick="document.getElementById('vgform').classList.toggle('open');this.querySelector('span').textContent=document.getElementById('vgform').classList.contains('open')?'Fechar formulário ▲':'Prefiro preencher um formulário ▼'">
             <span>Prefiro preencher um formulário ▼</span>
