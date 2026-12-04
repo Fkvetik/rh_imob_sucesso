@@ -3449,7 +3449,15 @@ function aplicarStatusOperadores() {
     const ver = m.versao ? (velha
       ? ` <small style="color:#b45309" title="Atualizar para ${esc(VERSAO_MAIS_NOVA)}">⚠️ v${esc(m.versao)}</small>`
       : ` <small style="color:#999">v${esc(m.versao)}</small>`) : '';
-    el.innerHTML = '<br>' + sit + ver;
+    // Última coleta + quantos entraram na fila (do destino) — fica à vista, sem abrir "Detalhes das máquinas".
+    let coleta = '';
+    if (m.ultima_coleta_em) {
+      const q = new Date(m.ultima_coleta_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const prob = m.ultima_coleta_erro || m.ultima_coleta_falhas;
+      const titulo = m.ultima_coleta_erro ? esc(m.ultima_coleta_erro) : `${m.ultima_coleta_encontrados || 0} achados · ${m.ultima_coleta_entregues || 0} na fila`;
+      coleta = `<br><small style="color:${prob ? '#b45309' : '#1a7a3d'}" title="${titulo}">${prob ? '⚠️' : '📥'} coleta ${q} · ${m.ultima_coleta_entregues || 0} na fila</small>`;
+    }
+    el.innerHTML = '<br>' + sit + ver + coleta;
   });
   document.querySelectorAll(".opDisparo").forEach(el => {
     const login = el.dataset.opDisparo;
