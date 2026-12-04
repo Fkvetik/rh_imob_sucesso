@@ -61,8 +61,10 @@ export default async function handler(req, res) {
   }
 
   try {
+    // só as colunas usadas abaixo (dedup + CAMPOS) — evita puxar linha inteira
+    const COLS = 'session_id,created_at,enviou_whatsapp,nome,whatsapp,empresa,cidade,cargo_vaga,quantidade,urgencia,formato_contratacao,remuneracao,beneficios,exigencias,mensagem,origem,pagina,tipo';
     const r = await fetch(
-      `${SB_URL}/rest/v1/site_leads?select=*&order=created_at.desc&limit=2000`,
+      `${SB_URL}/rest/v1/site_leads?select=${COLS}&order=created_at.desc&limit=2000`,
       { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } }
     );
     if (!r.ok) {

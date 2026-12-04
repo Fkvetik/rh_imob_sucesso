@@ -225,13 +225,13 @@
       if(el) el.textContent = 'Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
     }
 
-    // Atualiza sozinho a cada 30s, mas só enquanto a aba está visível (evita
+    // Atualiza sozinho a cada 60s, mas só enquanto a aba está visível (evita
     // gastar requisição à toa quando o painel fica minimizado/em outra aba).
     function iniciarAutoAtualizar(){
       if(AUTO_TIMER) return;
       AUTO_TIMER = setInterval(function(){
         if(document.visibilityState === 'visible') carregar(false);
-      }, 30000);
+      }, 60000);
     }
 
     function setFiltro(f, btn){
