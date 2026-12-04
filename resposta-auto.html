@@ -61,6 +61,7 @@
       </div>
 
       <div id="intencoes"></div>
+      <button type="button" id="addIntencao" style="background:#160a28;border:1px solid #3a2a5c;color:#cdbff0;border-radius:9px;padding:10px;font-weight:700;cursor:pointer;width:100%;margin-top:10px">+ Adicionar intenção</button>
 
       <button class="btn" id="salvar">Salvar respostas</button>
 
@@ -105,20 +106,30 @@
     }
     function renderIntencoes(arr){
       document.getElementById('intencoes').innerHTML = (arr||[]).map(function(it, i){
-        return '<div class="card" data-i="'+i+'">'
-          + '<div class="int-head"><span class="int-chave">'+esc(it.chave||('intencao '+(i+1)))+'</span>'
-          + '<label class="chk"><input type="checkbox" class="f-ativa"'+(it.ativa!==false?' checked':'')+'/> ativa</label></div>'
+        var chave = it.chave || ('intencao_'+i);
+        return '<div class="card" data-chave="'+esc(chave)+'">'
+          + '<div class="int-head"><span class="int-chave">'+esc(chave)+'</span>'
+          + '<span><label class="chk" style="display:inline-flex;margin-right:10px"><input type="checkbox" class="f-ativa"'+(it.ativa!==false?' checked':'')+'/> ativa</label>'
+          + '<button type="button" class="f-rm" style="background:none;border:none;color:#ff9a9a;font-size:12px;cursor:pointer">remover</button></span></div>'
           + '<label>Quando o lead… (rótulo)</label><input class="f-label" value="'+esc(it.label||'')+'"/>'
           + '<label>Responder com este texto</label><textarea class="f-resposta" placeholder="Deixe vazio p/ só marcar e tratar na mão">'+esc(it.resposta||'')+'</textarea>'
           + '<div class="row"><div><label>Mover para a etapa</label><select class="f-etapa">'+optsEtapa(it.etapa)+'</select></div>'
           + '<div><label>Etiqueta</label><input class="f-etiqueta" value="'+esc(it.etiqueta||'')+'"/></div></div>'
           + '</div>';
       }).join('');
+      document.querySelectorAll('#intencoes .f-rm').forEach(function(b){
+        b.addEventListener('click', function(){
+          if (!confirm('Remover esta intenção?')) return;
+          var arr2 = coletarIntencoes();
+          arr2.splice(Array.prototype.indexOf.call(document.querySelectorAll('#intencoes .card'), b.closest('.card')), 1);
+          renderIntencoes(arr2);
+        });
+      });
     }
     function coletarIntencoes(){
       return Array.prototype.map.call(document.querySelectorAll('#intencoes .card'), function(c, i){
         return {
-          chave: (CFG.intencoes[i] && CFG.intencoes[i].chave) || ('intencao_'+i),
+          chave: c.dataset.chave || ('intencao_'+i),
           label: c.querySelector('.f-label').value.trim(),
           resposta: c.querySelector('.f-resposta').value,
           etapa: c.querySelector('.f-etapa').value,
@@ -127,6 +138,12 @@
         };
       });
     }
+    document.getElementById('addIntencao').addEventListener('click', function(){
+      var arr = coletarIntencoes();
+      arr.push({ chave: 'custom_' + Date.now().toString(36), label: '', resposta: '', etapa: '', etiqueta: '', ativa: true });
+      renderIntencoes(arr);
+      window.scrollTo(0, document.body.scrollHeight);
+    });
 
     function carregar(){
       if (!TOKEN){ document.getElementById('sub').textContent = 'Abra esta página pela extensão RH IMOB.'; return; }
