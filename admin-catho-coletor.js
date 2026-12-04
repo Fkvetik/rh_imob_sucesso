@@ -1213,6 +1213,7 @@ function renderUsuarios(list) {
         ${ACESSO_CATHO ? `<button data-login="${esc(u.login)}" data-ligado="${ACESSO_CATHO.has(u.login) ? '1' : ''}" class="${ACESSO_CATHO.has(u.login) ? 'secondary' : 'ghost'} cathoBtn" style="padding:4px 8px;font-size:11px" title="Mostra a aba Catho em Contatos. Oculta por padrão — parceiros usam só Minha lista (CSV).">🗂 Catho: ${ACESSO_CATHO.has(u.login) ? 'liberada' : 'não'}</button>` : ''}
         ${EMAIL_ACESSO ? `<button data-login="${esc(u.login)}" data-ligado="${EMAIL_ACESSO.has(u.login) ? '1' : ''}" class="${EMAIL_ACESSO.has(u.login) ? 'secondary' : 'ghost'} emailBtn" style="padding:4px 8px;font-size:11px" title="Libera a ferramenta de disparo de e-mail (Banco de Novos Talentos) para este login.">📧 E-mail: ${EMAIL_ACESSO.has(u.login) ? 'liberado' : 'não'}</button>${EMAIL_ACESSO.has(u.login) ? `<button data-login="${esc(u.login)}" data-limite="${EMAIL_ACESSO.get(u.login)}" class="ghost emailLimiteBtn" style="padding:4px 8px;font-size:11px" title="Quantos e-mails por dia esta conta pode enviar">✏️ ${EMAIL_ACESSO.get(u.login)}/dia</button>` : ''}` : ''}
         ${RESPOSTA_AUTO ? `<button data-login="${esc(u.login)}" data-ligado="${RESPOSTA_AUTO.has(u.login) ? '1' : ''}" class="${RESPOSTA_AUTO.has(u.login) ? 'secondary' : 'ghost'} respAutoBtn" style="padding:4px 8px;font-size:11px" title="Libera o motor de resposta automatizada no WhatsApp (sugerir/auto) para este login.">🤖 Resposta auto: ${RESPOSTA_AUTO.has(u.login) ? 'liberada' : 'não'}</button>` : ''}
+        ${RESPOSTA_AUTO ? `<button data-login="${esc(u.login)}" class="ghost respLinkBtn" style="padding:4px 8px;font-size:11px" title="Gera e copia o link pra o operador configurar as respostas e o follow-up">🔗 Link respostas</button>` : ''}
         ${ACESSO_CRECI_CIDADE ? (() => { const pl = CRECI_IG_PLANOS[ACESSO_CRECI_CIDADE[u.login]] ? ACESSO_CRECI_CIDADE[u.login] : 'gratis', P = CRECI_IG_PLANOS[pl]; return `<button data-login="${esc(u.login)}" data-prox="${P.prox}" class="${P.classe} creciCidadeBtn" style="padding:4px 8px;font-size:11px" title="${P.dica}">📍 CRECI + Instagram: ${P.rot}</button>`; })() : ''}
         <button data-login="${esc(u.login)}" data-conta="${esc(u.conta_id_plataforma||'')}" class="ghost resumoBtn" style="padding:4px 8px;font-size:11px" title="Resumo do período para mandar ao cliente (imprime ou salva em PDF)">📊 Resumo</button>
         <button data-login="${esc(u.login)}" data-nome="${esc(u.nome_operador||u.login)}" class="ghost novaContagemBtn" style="padding:4px 8px;font-size:11px" title="Zera os números do funil deste operador para medir uma nova fase. Não apaga leads nem conversas.">↺ Nova contagem</button>
@@ -1275,6 +1276,18 @@ function renderUsuarios(list) {
         RESPOSTA_AUTO = new Set(r.contas || []);
         renderUsuarios(USUARIOS_COLETOR_CACHE);
       } catch (e) { alert(e.message); btn.disabled = false; }
+    });
+  });
+  // Resposta automatizada: gerar e copiar o link de config pro operador.
+  tbody.querySelectorAll(".respLinkBtn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        const r = await rpc("rpc_admin_resposta_link", { p_admin_password: ADMIN_PASS, p_login: btn.dataset.login });
+        if (!r || !r.ok) throw new Error((r && r.error) || "Não foi possível gerar o link");
+        try { await navigator.clipboard.writeText(r.url); } catch (_) {}
+        prompt("Link de configuração do operador (copiado). Mande pra ele pelo WhatsApp:", r.url);
+      } catch (e) { alert(e.message); } finally { btn.disabled = false; }
     });
   });
   // E-mail: ajustar quantos envios por dia essa conta pode.
