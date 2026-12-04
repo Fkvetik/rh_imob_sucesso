@@ -62,7 +62,20 @@
 
       <div id="intencoes"></div>
 
-      <button class="btn" id="salvar">Salvar configuração</button>
+      <button class="btn" id="salvar">Salvar respostas</button>
+
+      <div class="card" style="margin-top:22px">
+        <label class="chk" style="font-size:14px"><input type="checkbox" id="cadAtiva"/> <b>Cadência de follow-up ativa</b></label>
+        <p class="muted" style="margin-top:4px">Quando o lead <b>não responde</b>, a ferramenta manda o próximo toque sozinha (envio na Fase 2). Para sozinha se ele responder.</p>
+        <div class="row">
+          <div><label>Enviar a partir de (hora)</label><input type="number" id="cadIni" min="0" max="23" /></div>
+          <div><label>Enviar até (hora)</label><input type="number" id="cadFim" min="1" max="24" /></div>
+        </div>
+        <label>Toques — dias após o 1º contato + o texto</label>
+        <div id="cadToques"></div>
+        <button type="button" id="cadAdd" style="background:#160a28;border:1px solid #3a2a5c;color:#cdbff0;border-radius:9px;padding:9px;font-weight:700;cursor:pointer;width:100%;margin-top:8px">+ Adicionar toque</button>
+        <button class="btn" id="cadSalvar">Salvar cadência</button>
+      </div>
       <p class="muted" style="text-align:center;margin-top:10px">As respostas são suas e ficam salvas no seu login. Isto ainda <b>não envia</b> — define o que a ferramenta vai sugerir.</p>
     </div>
     <div id="semAcesso" class="aviso" style="display:none">
@@ -127,8 +140,50 @@
         setModo(d.modo || 'sugerir');
         document.getElementById('confianca').value = d.confianca != null ? d.confianca : 80;
         renderIntencoes(d.intencoes || []);
+        raCadCarregar();
       }).catch(function(){ document.getElementById('sub').textContent = 'Falha ao carregar.'; });
     }
+
+    // ===== Cadência (follow-up) =====
+    function renderCadToques(arr){
+      document.getElementById('cadToques').innerHTML = (arr || []).map(function(t, i){
+        return '<div class="card" style="margin-top:8px" data-ci="'+i+'">'
+          + '<div class="row"><div style="flex:0 0 100px;max-width:110px"><label>Dias</label><input type="number" class="c-dias" min="1" value="'+(parseInt(t.dias,10)||2)+'"/></div>'
+          + '<div><label>Texto do toque ('+(i+1)+'º)</label><textarea class="c-texto">'+esc(t.texto||'')+'</textarea></div></div>'
+          + '<button type="button" class="c-rm" style="background:none;border:none;color:#ff9a9a;font-size:12px;cursor:pointer;margin-top:4px">remover toque</button></div>';
+      }).join('');
+      document.querySelectorAll('#cadToques .c-rm').forEach(function(b){
+        b.addEventListener('click', function(){ var cs = coletarToques(); cs.splice(+b.closest('[data-ci]').dataset.ci, 1); renderCadToques(cs); });
+      });
+    }
+    function coletarToques(){
+      return Array.prototype.map.call(document.querySelectorAll('#cadToques [data-ci]'), function(c){
+        return { dias: parseInt(c.querySelector('.c-dias').value, 10) || 2, texto: c.querySelector('.c-texto').value };
+      });
+    }
+    function raCadCarregar(){
+      fetch('/api/ext-cadencia-config', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token: TOKEN }) })
+      .then(function(r){ return r.json(); }).then(function(d){
+        if (!d || !d.ok) return;
+        document.getElementById('cadAtiva').checked = d.ativa !== false;
+        document.getElementById('cadIni').value = d.hora_ini != null ? d.hora_ini : 9;
+        document.getElementById('cadFim').value = d.hora_fim != null ? d.hora_fim : 19;
+        renderCadToques(d.toques || []);
+      }).catch(function(){});
+    }
+    document.getElementById('cadAdd').addEventListener('click', function(){ var cs = coletarToques(); cs.push({ dias: 2, texto: '' }); renderCadToques(cs); });
+    document.getElementById('cadSalvar').addEventListener('click', function(){
+      var btn = this; btn.disabled = true; btn.textContent = 'Salvando…';
+      var payload = { token: TOKEN, ativa: document.getElementById('cadAtiva').checked,
+        hora_ini: parseInt(document.getElementById('cadIni').value,10) || 9,
+        hora_fim: parseInt(document.getElementById('cadFim').value,10) || 19, toques: coletarToques() };
+      fetch('/api/ext-cadencia-salvar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+      .then(function(r){ return r.json(); }).then(function(d){
+        btn.disabled=false; btn.textContent='Salvar cadência';
+        if (!d || !d.ok){ alert('⚠️ ' + ((d&&d.error)||'Erro ao salvar.')); return; }
+        toast('✅ Cadência salva');
+      }).catch(function(){ btn.disabled=false; btn.textContent='Salvar cadência'; alert('⚠️ Falha de conexão.'); });
+    });
 
     document.getElementById('salvar').addEventListener('click', function(){
       var btn = this; btn.disabled = true; btn.textContent = 'Salvando…';
