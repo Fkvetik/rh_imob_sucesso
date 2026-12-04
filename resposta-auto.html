@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Respostas automáticas — RH IMOB</title>
+  <style>
+    :root{--roxo:#2b124d;--roxo2:#5a1fd4;--laranja:#ff7a1a;--neon:#a855f7;--verde:#1fb978}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#efeafd;line-height:1.5;
+      background:radial-gradient(1100px 560px at 50% -10%,rgba(124,58,237,.30),transparent 60%),#0d0618;min-height:100vh}
+    .wrap{max-width:760px;margin:0 auto;padding:28px 18px 80px}
+    h1{font-size:22px;font-weight:900;letter-spacing:-.02em}
+    .sub{color:#b3a9cf;font-size:13px;margin-top:4px}
+    .card{background:rgba(255,255,255,.05);border:1px solid rgba(168,85,247,.25);border-radius:14px;padding:16px 16px;margin-top:14px}
+    label{display:block;font-size:12px;font-weight:700;color:#cdbff0;margin:10px 0 4px}
+    input,textarea,select{width:100%;background:#160a28;border:1px solid #3a2a5c;border-radius:9px;color:#efeafd;padding:9px 11px;font:inherit}
+    textarea{min-height:64px;resize:vertical}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .row>div{flex:1;min-width:140px}
+    .ph{background:rgba(124,58,237,.12);border:1px solid rgba(168,85,247,.3);border-radius:10px;padding:10px 12px;font-size:12px;color:#d7cdf5;margin-top:10px}
+    .ph code{background:#160a28;padding:1px 6px;border-radius:5px;color:#ffb37a}
+    .int-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .int-chave{font-size:11px;color:#9d8fc7;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+    .btn{background:linear-gradient(135deg,var(--roxo2),var(--laranja));color:#fff;border:none;border-radius:11px;padding:13px 20px;font-weight:800;font-size:15px;cursor:pointer;width:100%;margin-top:18px}
+    .btn:disabled{opacity:.6;cursor:default}
+    .modo{display:flex;gap:8px;margin-top:6px}
+    .modo button{flex:1;background:#160a28;border:1px solid #3a2a5c;color:#cdbff0;border-radius:9px;padding:10px;font-weight:800;cursor:pointer}
+    .modo button.on{background:var(--verde);border-color:var(--verde);color:#fff}
+    .aviso{background:rgba(255,122,26,.12);border:1px solid rgba(255,122,26,.35);border-radius:12px;padding:16px;margin-top:16px;color:#ffd9b8}
+    .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--verde);color:#fff;padding:12px 22px;border-radius:30px;font-weight:800;opacity:0;transition:opacity .25s;pointer-events:none}
+    .toast.show{opacity:1}
+    .muted{color:#9d8fc7;font-size:12px}
+    .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:#cdbff0}
+    .chk input{width:auto}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🤖 Respostas automáticas</h1>
+    <p class="sub" id="sub">Carregando…</p>
+    <div id="conteudo" style="display:none">
+      <div class="card">
+        <label>Como a ferramenta age quando o lead responde</label>
+        <div class="modo">
+          <button type="button" id="modoSugerir">Sugerir (você confirma)</button>
+          <button type="button" id="modoAuto">Auto-envio</button>
+        </div>
+        <div id="confWrap" style="display:none">
+          <label>No auto-envio, só manda sozinho acima desta confiança (%)</label>
+          <input type="number" id="confianca" min="0" max="100" />
+          <p class="muted">Abaixo disso, continua sugerindo pra você confirmar.</p>
+        </div>
+      </div>
+
+      <div class="ph">
+        Placeholders disponíveis nos textos:
+        <code>{nome}</code> <code>{cidade}</code> <code>{cargo}</code>
+        <code>{saudacao}</code> <code>{empresa}</code> <code>{remetente}</code>
+      </div>
+
+      <div id="intencoes"></div>
+
+      <button class="btn" id="salvar">Salvar configuração</button>
+      <p class="muted" style="text-align:center;margin-top:10px">As respostas são suas e ficam salvas no seu login. Isto ainda <b>não envia</b> — define o que a ferramenta vai sugerir.</p>
+    </div>
+    <div id="semAcesso" class="aviso" style="display:none">
+      Esta ferramenta ainda <b>não está liberada</b> para a sua conta. Fale com a RH IMOB para habilitar.
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    var TOKEN = new URLSearchParams(location.search).get('t') || '';
+    var CFG = null, MODO = 'sugerir';
+    var ETAPAS = ['', 'Agendar', 'Encerrado', 'Enviado', 'Contratado', 'Desistiu', 'Cancelado'];
+    function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+    function toast(m){ var t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(function(){t.classList.remove('show');},2200); }
+
+    function setModo(m){
+      MODO = m;
+      document.getElementById('modoSugerir').classList.toggle('on', m==='sugerir');
+      document.getElementById('modoAuto').classList.toggle('on', m==='auto');
+      document.getElementById('confWrap').style.display = m==='auto' ? 'block' : 'none';
+    }
+    document.getElementById('modoSugerir').addEventListener('click', function(){ setModo('sugerir'); });
+    document.getElementById('modoAuto').addEventListener('click', function(){ setModo('auto'); });
+
+    function optsEtapa(sel){
+      return ETAPAS.map(function(e){ return '<option value="'+esc(e)+'"'+(e===(sel||'')?' selected':'')+'>'+(e||'(nenhuma)')+'</option>'; }).join('');
+    }
+    function renderIntencoes(arr){
+      document.getElementById('intencoes').innerHTML = (arr||[]).map(function(it, i){
+        return '<div class="card" data-i="'+i+'">'
+          + '<div class="int-head"><span class="int-chave">'+esc(it.chave||('intencao '+(i+1)))+'</span>'
+          + '<label class="chk"><input type="checkbox" class="f-ativa"'+(it.ativa!==false?' checked':'')+'/> ativa</label></div>'
+          + '<label>Quando o lead… (rótulo)</label><input class="f-label" value="'+esc(it.label||'')+'"/>'
+          + '<label>Responder com este texto</label><textarea class="f-resposta" placeholder="Deixe vazio p/ só marcar e tratar na mão">'+esc(it.resposta||'')+'</textarea>'
+          + '<div class="row"><div><label>Mover para a etapa</label><select class="f-etapa">'+optsEtapa(it.etapa)+'</select></div>'
+          + '<div><label>Etiqueta</label><input class="f-etiqueta" value="'+esc(it.etiqueta||'')+'"/></div></div>'
+          + '</div>';
+      }).join('');
+    }
+    function coletarIntencoes(){
+      return Array.prototype.map.call(document.querySelectorAll('#intencoes .card'), function(c, i){
+        return {
+          chave: (CFG.intencoes[i] && CFG.intencoes[i].chave) || ('intencao_'+i),
+          label: c.querySelector('.f-label').value.trim(),
+          resposta: c.querySelector('.f-resposta').value,
+          etapa: c.querySelector('.f-etapa').value,
+          etiqueta: c.querySelector('.f-etiqueta').value.trim(),
+          ativa: c.querySelector('.f-ativa').checked
+        };
+      });
+    }
+
+    function carregar(){
+      if (!TOKEN){ document.getElementById('sub').textContent = 'Abra esta página pela extensão RH IMOB.'; return; }
+      fetch('/api/ext-resposta-config', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token: TOKEN }) })
+      .then(function(r){ return r.json(); }).then(function(d){
+        if (!d || !d.ok){ document.getElementById('sub').textContent = (d && d.error) || 'Sessão inválida.'; return; }
+        CFG = d;
+        if (!d.acesso){ document.getElementById('sub').textContent=''; document.getElementById('semAcesso').style.display='block'; return; }
+        document.getElementById('sub').textContent = 'Operador: ' + (d.operador||'—') + ' · Empresa: ' + (d.empresa||'—');
+        document.getElementById('conteudo').style.display = 'block';
+        setModo(d.modo || 'sugerir');
+        document.getElementById('confianca').value = d.confianca != null ? d.confianca : 80;
+        renderIntencoes(d.intencoes || []);
+      }).catch(function(){ document.getElementById('sub').textContent = 'Falha ao carregar.'; });
+    }
+
+    document.getElementById('salvar').addEventListener('click', function(){
+      var btn = this; btn.disabled = true; btn.textContent = 'Salvando…';
+      var payload = { token: TOKEN, modo: MODO, confianca: parseInt(document.getElementById('confianca').value,10)||80, intencoes: coletarIntencoes() };
+      fetch('/api/ext-resposta-salvar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+      .then(function(r){ return r.json(); }).then(function(d){
+        btn.disabled=false; btn.textContent='Salvar configuração';
+        if (!d || !d.ok){ alert('⚠️ ' + ((d&&d.error)||'Não foi possível salvar.')); return; }
+        toast('✅ Configuração salva');
+      }).catch(function(){ btn.disabled=false; btn.textContent='Salvar configuração'; alert('⚠️ Falha de conexão.'); });
+    });
+
+    carregar();
+  </script>
+</body>
+</html>
