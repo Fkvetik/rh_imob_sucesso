@@ -124,6 +124,16 @@
     function optsPapel(sel){
       return PAPEIS.map(function(p){ return '<option value="'+esc(p[0])+'"'+(p[0]===(sel||'')?' selected':'')+'>'+esc(p[1])+'</option>'; }).join('');
     }
+    // Perfil do lead que a IA identifica (ramo do funil). Vazio = qualquer/corretor comum.
+    var PERFIS = [
+      ['', '(qualquer / corretor comum)'],
+      ['corretor', 'Corretor (busca vaga)'],
+      ['imobiliaria', 'Imobiliária / incorporadora / construtora'],
+      ['gerente', 'Gerente de vendas / liderança']
+    ];
+    function optsPerfil(sel){
+      return PERFIS.map(function(p){ return '<option value="'+esc(p[0])+'"'+(p[0]===(sel||'')?' selected':'')+'>'+esc(p[1])+'</option>'; }).join('');
+    }
     // Frases da bolha (pra reaproveitar por referência — texto E anexo foto/PDF).
     var BOLHA_REPLIES = [];
     function carregarFrasesBolha(cb){
@@ -149,7 +159,8 @@
           + '<label>Quando o lead… (rótulo)</label><input class="f-label" value="'+esc(it.label||'')+'"/>'
           + '<label>Usar frase da bolha (reaproveita texto e anexo) <span style="font-weight:400;color:#9d8fc7">— se escolher, o texto abaixo é ignorado</span></label><select class="f-ref">'+optsRef(it.ref)+'</select>'
           + '<label>Responder com este texto</label><textarea class="f-resposta" placeholder="Deixe vazio p/ só marcar e tratar na mão">'+esc(it.resposta||'')+'</textarea>'
-          + '<label>Papel no funil</label><select class="f-papel">'+optsPapel(it.papel)+'</select>'
+          + '<div class="row"><div><label>Papel no funil</label><select class="f-papel">'+optsPapel(it.papel)+'</select></div>'
+          + '<div><label>Perfil do lead (a IA identifica)</label><select class="f-perfil">'+optsPerfil(it.perfil)+'</select></div></div>'
           + '<div class="row"><div><label>Mover para a etapa</label><select class="f-etapa">'+optsEtapa(it.etapa)+'</select></div>'
           + '<div><label>Etiqueta</label><input class="f-etiqueta" value="'+esc(it.etiqueta||'')+'"/></div></div>'
           + '</div>';
@@ -191,6 +202,7 @@
           resposta: c.querySelector('.f-resposta').value,
           ref: c.querySelector('.f-ref') ? c.querySelector('.f-ref').value : '',
           papel: c.querySelector('.f-papel') ? c.querySelector('.f-papel').value : '',
+          perfil: c.querySelector('.f-perfil') ? c.querySelector('.f-perfil').value : '',
           etapa: c.querySelector('.f-etapa').value,
           etiqueta: c.querySelector('.f-etiqueta').value.trim(),
           ativa: c.querySelector('.f-ativa').checked
@@ -199,7 +211,7 @@
     }
     document.getElementById('addIntencao').addEventListener('click', function(){
       var arr = coletarIntencoes();
-      arr.push({ chave: 'custom_' + Date.now().toString(36), label: '', resposta: '', ref: '', papel: '', etapa: '', etiqueta: '', ativa: true });
+      arr.push({ chave: 'custom_' + Date.now().toString(36), label: '', resposta: '', ref: '', papel: '', perfil: '', etapa: '', etiqueta: '', ativa: true });
       renderIntencoes(arr);
       window.scrollTo(0, document.body.scrollHeight);
     });

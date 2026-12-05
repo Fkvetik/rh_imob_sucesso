@@ -13,10 +13,11 @@ export default async function handler(req, res) {
   const id = Number(b.id);
   if (!id) return send(res, 400, { ok: false, error: 'id ausente.' });
   const temEtapa = b.etapa !== undefined && b.etapa !== null;
-  const rpc = temEtapa ? 'rpc_auto_etapa_set' : 'rpc_auto_etapa_get';
-  const body = temEtapa
-    ? { p_token: token, p_id: id, p_etapa: String(b.etapa) }
-    : { p_token: token, p_id: id };
+  const temPerfil = b.perfil !== undefined && b.perfil !== null;
+  let rpc, body;
+  if (temPerfil){ rpc = 'rpc_auto_perfil_set'; body = { p_token: token, p_id: id, p_perfil: String(b.perfil) }; }
+  else if (temEtapa){ rpc = 'rpc_auto_etapa_set'; body = { p_token: token, p_id: id, p_etapa: String(b.etapa) }; }
+  else { rpc = 'rpc_auto_etapa_get'; body = { p_token: token, p_id: id }; }
   try {
     const r = await fetch(`${COLETOR.url}/rest/v1/rpc/${rpc}`, {
       method: 'POST',
