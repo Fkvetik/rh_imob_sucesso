@@ -18,7 +18,10 @@ export default async function handler(req, res) {
     });
     const d = await r.json().catch(() => null);
     if (!d) return send(res, 401, { ok: false, error: 'Sessão inválida.' });
-    const reps = Array.isArray(d.replies) ? d.replies : (Array.isArray(d) ? d : []);
+    // A RPC devolve { ok, dados:{ v, ts, replies:[...] } } — as frases ficam em .dados.
+    const dados = (d && d.dados) ? d.dados : d;
+    const reps = Array.isArray(dados.replies) ? dados.replies
+      : (Array.isArray(d.replies) ? d.replies : (Array.isArray(d) ? d : []));
     const replies = reps.map(x => ({
       id: x.id,
       label: x.label || x.titulo || '(sem título)',
