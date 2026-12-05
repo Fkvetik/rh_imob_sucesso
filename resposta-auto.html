@@ -124,6 +124,21 @@
     function optsPapel(sel){
       return PAPEIS.map(function(p){ return '<option value="'+esc(p[0])+'"'+(p[0]===(sel||'')?' selected':'')+'>'+esc(p[1])+'</option>'; }).join('');
     }
+    // Frases da bolha (pra reaproveitar por referência — texto E anexo foto/PDF).
+    var BOLHA_REPLIES = [];
+    function carregarFrasesBolha(cb){
+      fetch('/api/ext-respostas-lista', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token: TOKEN }) })
+      .then(function(r){ return r.json(); }).then(function(d){ BOLHA_REPLIES = (d && d.ok && d.replies) ? d.replies : []; })
+      .catch(function(){ BOLHA_REPLIES = []; }).then(function(){ if (cb) cb(); });
+    }
+    function optsRef(sel){
+      var o = '<option value="">— escrever o texto abaixo —</option>';
+      BOLHA_REPLIES.forEach(function(x){
+        var tag = (x.temAnexo ? ' 📎' : '') + (x.partes > 1 ? ' (' + x.partes + ' msgs)' : '');
+        o += '<option value="' + esc(x.id) + '"' + (String(x.id) === String(sel || '') ? ' selected' : '') + '>' + esc(x.label) + tag + '</option>';
+      });
+      return o;
+    }
     function renderIntencoes(arr){
       document.getElementById('intencoes').innerHTML = (arr||[]).map(function(it, i){
         var chave = it.chave || ('intencao_'+i);
@@ -132,6 +147,7 @@
           + '<span><label class="chk" style="display:inline-flex;margin-right:10px"><input type="checkbox" class="f-ativa"'+(it.ativa!==false?' checked':'')+'/> ativa</label>'
           + '<button type="button" class="f-rm" style="background:none;border:none;color:#ff9a9a;font-size:12px;cursor:pointer">remover</button></span></div>'
           + '<label>Quando o lead… (rótulo)</label><input class="f-label" value="'+esc(it.label||'')+'"/>'
+          + '<label>Usar frase da bolha (reaproveita texto e anexo) <span style="font-weight:400;color:#9d8fc7">— se escolher, o texto abaixo é ignorado</span></label><select class="f-ref">'+optsRef(it.ref)+'</select>'
           + '<label>Responder com este texto</label><textarea class="f-resposta" placeholder="Deixe vazio p/ só marcar e tratar na mão">'+esc(it.resposta||'')+'</textarea>'
           + '<label>Papel no funil</label><select class="f-papel">'+optsPapel(it.papel)+'</select>'
           + '<div class="row"><div><label>Mover para a etapa</label><select class="f-etapa">'+optsEtapa(it.etapa)+'</select></div>'
@@ -173,6 +189,7 @@
           chave: c.dataset.chave || ('intencao_'+i),
           label: c.querySelector('.f-label').value.trim(),
           resposta: c.querySelector('.f-resposta').value,
+          ref: c.querySelector('.f-ref') ? c.querySelector('.f-ref').value : '',
           papel: c.querySelector('.f-papel') ? c.querySelector('.f-papel').value : '',
           etapa: c.querySelector('.f-etapa').value,
           etiqueta: c.querySelector('.f-etiqueta').value.trim(),
@@ -182,7 +199,7 @@
     }
     document.getElementById('addIntencao').addEventListener('click', function(){
       var arr = coletarIntencoes();
-      arr.push({ chave: 'custom_' + Date.now().toString(36), label: '', resposta: '', papel: '', etapa: '', etiqueta: '', ativa: true });
+      arr.push({ chave: 'custom_' + Date.now().toString(36), label: '', resposta: '', ref: '', papel: '', etapa: '', etiqueta: '', ativa: true });
       renderIntencoes(arr);
       window.scrollTo(0, document.body.scrollHeight);
     });
@@ -199,7 +216,7 @@
         setModo(d.modo || 'sugerir');
         document.getElementById('confianca').value = d.confianca != null ? d.confianca : 80;
         document.getElementById('horarios').value = d.horarios || '';
-        renderIntencoes(d.intencoes || []);
+        carregarFrasesBolha(function(){ renderIntencoes(d.intencoes || []); });
         raCadCarregar();
       }).catch(function(){ document.getElementById('sub').textContent = 'Falha ao carregar.'; });
     }
