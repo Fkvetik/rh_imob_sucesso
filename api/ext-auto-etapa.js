@@ -14,8 +14,10 @@ export default async function handler(req, res) {
   if (!id) return send(res, 400, { ok: false, error: 'id ausente.' });
   const temEtapa = b.etapa !== undefined && b.etapa !== null;
   const temPerfil = b.perfil !== undefined && b.perfil !== null;
+  const temHumano = b.humano !== undefined && b.humano !== null;
   let rpc, body;
-  if (temPerfil){ rpc = 'rpc_auto_perfil_set'; body = { p_token: token, p_id: id, p_perfil: String(b.perfil) }; }
+  if (temHumano){ rpc = 'rpc_auto_humano_set'; body = { p_token: token, p_id: id, p_ligar: !!b.humano }; }
+  else if (temPerfil){ rpc = 'rpc_auto_perfil_set'; body = { p_token: token, p_id: id, p_perfil: String(b.perfil) }; }
   else if (temEtapa){ rpc = 'rpc_auto_etapa_set'; body = { p_token: token, p_id: id, p_etapa: String(b.etapa) }; }
   else { rpc = 'rpc_auto_etapa_get'; body = { p_token: token, p_id: id }; }
   try {
