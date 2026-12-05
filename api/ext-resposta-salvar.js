@@ -12,11 +12,12 @@ export default async function handler(req, res) {
   const modo = (b.modo === 'auto' || b.modo === 'sugerir') ? b.modo : null;
   const confianca = (b.confianca === undefined || b.confianca === null) ? null : parseInt(b.confianca, 10);
   const intencoes = Array.isArray(b.intencoes) ? b.intencoes : null;
+  const horarios = (b.horarios === undefined || b.horarios === null) ? null : String(b.horarios);
   try {
     const r = await fetch(`${COLETOR.url}/rest/v1/rpc/rpc_resposta_auto_salvar`, {
       method: 'POST',
       headers: { apikey: COLETOR.anon, Authorization: `Bearer ${COLETOR.anon}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_token: token, p_modo: modo, p_confianca: confianca, p_intencoes: intencoes })
+      body: JSON.stringify({ p_token: token, p_modo: modo, p_confianca: confianca, p_intencoes: intencoes, p_horarios: horarios })
     });
     const d = await r.json().catch(() => null);
     if (!d || d.ok !== true) return send(res, 400, { ok: false, error: (d && d.error) || 'Não foi possível salvar.' });

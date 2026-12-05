@@ -57,8 +57,14 @@
       <div class="ph">
         Placeholders disponíveis nos textos:
         <code>{nome}</code> <code>{cidade}</code> <code>{cargo}</code>
-        <code>{saudacao}</code> <code>{empresa}</code> <code>{remetente}</code>
+        <code>{saudacao}</code> <code>{empresa}</code> <code>{remetente}</code> <code>{horarios_reuniao}</code>
         <br>Para enviar em <b>2+ mensagens</b>, separe com uma linha só com <code>---</code> (cada parte vira uma mensagem).
+      </div>
+
+      <div class="card">
+        <label>Horários de reunião desta semana (usados pelo <code>{horarios_reuniao}</code>)</label>
+        <textarea id="horarios" rows="3" placeholder="Ex.:&#10;• *Terça* às 10h ou 14h&#10;• *Quinta* às 10h ou 14h"></textarea>
+        <p class="muted">Edite só aqui quando a rotação mudar — todas as respostas que usam <code>{horarios_reuniao}</code> se atualizam sozinhas.</p>
       </div>
 
       <div id="intencoes"></div>
@@ -177,6 +183,7 @@
         document.getElementById('conteudo').style.display = 'block';
         setModo(d.modo || 'sugerir');
         document.getElementById('confianca').value = d.confianca != null ? d.confianca : 80;
+        document.getElementById('horarios').value = d.horarios || '';
         renderIntencoes(d.intencoes || []);
         raCadCarregar();
       }).catch(function(){ document.getElementById('sub').textContent = 'Falha ao carregar.'; });
@@ -225,7 +232,7 @@
 
     document.getElementById('salvar').addEventListener('click', function(){
       var btn = this; btn.disabled = true; btn.textContent = 'Salvando…';
-      var payload = { token: TOKEN, modo: MODO, confianca: parseInt(document.getElementById('confianca').value,10)||80, intencoes: coletarIntencoes() };
+      var payload = { token: TOKEN, modo: MODO, confianca: parseInt(document.getElementById('confianca').value,10)||80, intencoes: coletarIntencoes(), horarios: document.getElementById('horarios').value };
       fetch('/api/ext-resposta-salvar', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) })
       .then(function(r){ return r.json(); }).then(function(d){
         btn.disabled=false; btn.textContent='Salvar configuração';
