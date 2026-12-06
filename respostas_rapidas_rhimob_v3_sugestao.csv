@@ -1,0 +1,97 @@
+label,intervalSec,texto1,texto2,texto3,proposta
+Apresentação e proposta,8,"Obrigada por responder, {nome}!
+
+Represento a *YEES Incorporadora e Construtora, em Sorocaba*. Vi que você atua no mercado imobiliário e está com o *CRECI ativo*, por isso entrei em contato.
+///
+{saudacao}, {nome}! Obrigada pelo retorno.
+
+Falo em nome da *YEES Incorporadora e Construtora, em Sorocaba*. Como você atua no mercado imobiliário e tem o *CRECI ativo*, achei que valia a pena te procurar.","A oportunidade é para atuação comercial *presencial em Sorocaba*, vendendo os empreendimentos da incorporadora:
+
+• Ajuda de custo fixa de *R$ 1.000*
+• Comissões de até *3,05%*
+• Plantões exclusivos, sem divisão de atendimento
+• Escala 6x1 ou 5x2, com flexibilidade pontual de horários
+• Benefício Gympass
+///
+É uma vaga comercial *presencial em Sorocaba*, na venda dos empreendimentos da incorporadora:
+
+• Ajuda de custo fixa de *R$ 1.000*
+• Comissões de até *3,05%*
+• Plantões exclusivos, sem divisão de atendimento
+• Escala 6x1 ou 5x2, com flexibilidade pontual de horários
+• Benefício Gympass","Esse formato presencial em Sorocaba faz sentido para o seu momento?
+
+Se fizer, marcamos uma conversa online para você conhecer a operação e tirar suas dúvidas.
+///
+Trabalhar presencialmente em Sorocaba, nesse formato, faz sentido para você hoje?
+
+Se sim, marcamos uma conversa online para você conhecer a operação e tirar suas dúvidas.",sim
+Mais detalhes,8,"{nome}, o portfólio inclui empreendimentos em diversas regiões de Sorocaba, com opções em obras e imóveis já entregues.
+
+Os plantões têm número reduzido de profissionais por operação, para o corretor ter mais atendimento e mais produção. A YEES oferece estrutura completa de apoio à atividade comercial.
+
+*A YEES não trabalha com modelo de parceria.*",,,
+Marcar reunião,8,"Perfeito, {nome}!
+
+Para a *reunião online*, tenho estes horários:
+• terça, às 10h
+• terça, às 14h
+• quarta, às 10h
+• quarta, às 14h
+
+Qual fica melhor para você?
+///
+Ótimo, {nome}!
+
+Consigo a *reunião online* em um destes horários:
+• terça, às 10h ou às 14h
+• quarta, às 10h ou às 14h
+
+Qual você prefere?",,,
+Retomada (sem resposta),8,"Oi, {nome}! Passando para saber se você conseguiu ver as condições da oportunidade na YEES.
+
+Se fizer sentido, ainda consigo um horário para a conversa online nesta semana. Se não for o momento, sem problema, é só me avisar.
+///
+{saudacao}, {nome}! Conseguiu dar uma olhada na oportunidade da YEES em Sorocaba?
+
+Se tiver interesse, reservo um horário para a conversa online. E se não for o seu momento, tudo bem também.",,,
+Ocupado,8,"Sem problema, {nome}! Vou deixar as informações por aqui e você avalia com calma.
+
+Quando puder, me responde se fizer sentido para o seu momento.
+///
+Tudo bem, {nome}! Deixo as informações aqui para você ver quando tiver um tempo.
+
+Se tiver interesse, é só me responder.",,,
+Negativa,8,"{nome}, muito obrigada pelo retorno e sucesso!
+///
+Obrigada, {nome}. Sucesso para você!",,,
+Nosso ig,8,"{nome}, obrigada por ter participado do nosso processo seletivo.
+
+A RH IMOB é especializada no mercado imobiliário e está conduzindo esta operação para a *YEES*.
+
+Se quiser conhecer melhor nosso trabalho ou fazer parte da nossa rede de corretores parceiros, acompanhe nosso Instagram:
+https://www.instagram.com/rh_imob/
+///
+{nome}, agradecemos sua participação no nosso processo seletivo!
+
+A RH IMOB é especializada no mercado imobiliário e está conduzindo esta operação para a *YEES*.
+
+Desejamos sucesso na sua jornada! Para conhecer melhor nosso trabalho ou fazer parte da nossa rede de corretores parceiros, acesse nosso Instagram:
+https://www.instagram.com/rh_imob/",,,
+Nosso site,8,"{nome}, obrigada pela conversa e sucesso por aí!
+
+*Somos um RH especializado no mercado imobiliário* e estamos conduzindo esta ação em Sorocaba para a YEES.
+
+Deixo o nosso site. Se precisar de um serviço de RH para o mercado imobiliário, será um prazer conversar de novo:
+https://www.rhimob.com.br/",,,
+Grupo do whatsapp,8,"{nome}, queria te deixar também um convite.
+
+Temos um grupo no WhatsApp voltado a profissionais do mercado imobiliário, para troca de *imóveis, negócios, oportunidades, experiências e informações do setor*.
+
+Você pode acompanhar o que vai surgindo e também compartilhar suas próprias oportunidades e imóveis, sem custo.
+
+Se quiser participar:
+https://chat.whatsapp.com/DSdOmncsTOTCXpmaU12Xso",,,
+Qual seu IG?,8,"{nome}, você tem um Instagram profissional? Se tiver, me passa o link?
+
+Gostaria de acompanhar o seu trabalho e manter essa conexão também no digital. Assim você também conhece melhor a RH IMOB e os projetos que desenvolvemos no mercado imobiliário.",,,

@@ -1,0 +1,40 @@
+// =====================================================================
+// Apps Script de ENRIQUECIMENTO — trocar SOMENTE esta função
+// (é o script que lê a aba "Sinc" e grava na planilha mãe e no Novos Talentos)
+//
+// 1) No editor do Apps Script: Configurações do projeto (engrenagem)
+//    -> Propriedades do script -> Adicionar propriedade
+//       Propriedade: NT_SUPABASE_SERVICE_KEY
+//       Valor:       a chave secreta do projeto "Site novos talentos"
+//                    (Supabase -> Project Settings -> API Keys -> service_role / secret)
+// 2) No código, apague a função ingerirNoNT_ inteira e cole esta no lugar.
+// 3) Implantar -> Gerenciar implantações -> lápis -> Versão: Nova versão -> Implantar.
+//    (A URL do app da Web continua a mesma.)
+//
+// O resto do script não muda: login e busca por telefone continuam com a
+// chave pública, que não é afetada pelo SEG_3.
+// =====================================================================
+
+function ingerirNoNT_(leadPayload){
+  // A entrada de talentos deixou de aceitar a chave pública (SEG_3). A chave
+  // de serviço fica nas Propriedades do script, nunca escrita no código.
+  const chave = PropertiesService.getScriptProperties().getProperty('NT_SUPABASE_SERVICE_KEY');
+  if(!chave){
+    throw new Error('Configure NT_SUPABASE_SERVICE_KEY nas Propriedades do script (Configurações do projeto).');
+  }
+  const resp = UrlFetchApp.fetch(NT_SUPABASE_URL + '/rest/v1/rpc/nt_rpc_ingest_talento', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { apikey: chave, Authorization: 'Bearer ' + chave },
+    payload: JSON.stringify({ p_lead: leadPayload }),
+    muteHttpExceptions: true
+  });
+  const code = resp.getResponseCode();
+  const text = resp.getContentText();
+  let data;
+  try { data = JSON.parse(text); } catch(err) { data = null; }
+  if(code < 200 || code >= 300 || !data || data.ok === false){
+    throw new Error('nt_rpc_ingest_talento falhou (' + code + '): ' + text.slice(0,300));
+  }
+  return data;
+}

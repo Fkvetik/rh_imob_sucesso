@@ -3335,6 +3335,36 @@ function fpOperadoresHtml(sel) {
 function fpPreencherOperadores() {
   const sel = $("fpOperador");
   if (sel) sel.innerHTML = fpOperadoresHtml(sel);
+  const ps = $("fpPoolSel");
+  if (ps) ps.innerHTML = fpOperadoresHtml(ps);
+}
+// ===== Fila compartilhada (pool de operadores) =====
+let _fpPool = []; // logins no rodízio
+function fpNomeOp(login) {
+  const u = (USUARIOS_COLETOR_CACHE || []).find(x => x.login === login);
+  return (u && (u.nome_operador || u.login)) || login;
+}
+function fpPoolRender() {
+  const box = $("fpPoolChips"); if (!box) return;
+  box.innerHTML = _fpPool.map(lg =>
+    `<span style="display:inline-flex;align-items:center;gap:6px;background:#efe4f7;border:1px solid #d8c7df;border-radius:14px;padding:3px 10px;font-size:12px">`
+    + esc(fpNomeOp(lg))
+    + `<button type="button" data-pool-rm="${esc(lg)}" title="Tirar da fila" style="background:none;border:none;color:#b00;cursor:pointer;font-size:13px;line-height:1">✕</button></span>`
+  ).join("") || '<small style="color:#aaa">Nenhum operador na fila ainda.</small>';
+  box.querySelectorAll("[data-pool-rm]").forEach(b =>
+    b.addEventListener("click", () => { _fpPool = _fpPool.filter(x => x !== b.dataset.poolRm); fpPoolRender(); }));
+}
+function fpPoolAdd() {
+  const lg = $("fpPoolSel") && $("fpPoolSel").value;
+  if (!lg) return;
+  if (!_fpPool.includes(lg)) _fpPool.push(lg);
+  if ($("fpPoolSel")) $("fpPoolSel").value = "";
+  fpPoolRender();
+}
+function fpModoToggle() {
+  const pool = $("fpModo") && $("fpModo").value === "pool";
+  if ($("fpPoolWrap")) $("fpPoolWrap").style.display = pool ? "" : "none";
+  if ($("fpDestinoWrap")) $("fpDestinoWrap").style.display = pool ? "none" : "";
 }
 // Aceita o link inteiro OU só o ID; devolve só o ID da planilha.
 function fpExtrairSheetId(txt) {
@@ -3350,6 +3380,8 @@ function fpLimparForm() {
   $("fpTipo").value = "talentos";
   $("fpOperador").value = "";
   $("fpAtivo").checked = true;
+  if ($("fpModo")) $("fpModo").value = "destino";
+  _fpPool = []; fpPoolRender(); fpModoToggle();
   $("fpMsg").textContent = "";
   $("btnFpSalvar").textContent = "💾 Salvar fonte";
 }
@@ -3374,7 +3406,9 @@ async function fpCarregarLista() {
       </tr></thead><tbody>` + fontes.map(f => `
         <tr style="border-bottom:1px solid #f3f3f3${f.ativo ? "" : ";opacity:.55"}">
           <td style="padding:4px"><b>${esc(f.nome || "(sem nome)")}</b>${f.ativo ? "" : ' <span style="color:#b00">(pausada)</span>'}</td>
-          <td style="padding:4px">${esc(nomeOp(f.login_destino))}</td>
+          <td style="padding:4px">${f.modo === "pool"
+            ? ("🔀 Fila: " + (Array.isArray(f.pool_logins) ? f.pool_logins.map(nomeOp).join(", ") : "—"))
+            : esc(nomeOp(f.login_destino))}</td>
           <td style="padding:4px">${f.tipo === "corretores" ? "🏘️ CRECI" : "🎓 Talentos"}</td>
           <td style="padding:4px">${esc(dt(f.ultima_sync))}</td>
           <td style="padding:4px">${f.total_importados || 0}</td>
@@ -3393,6 +3427,9 @@ function fpEditar(id) {
   const f = fontes.find(x => String(x.id) === String(id));
   if (!f) return;
   $("fpId").value = f.id;
+  if ($("fpModo")) $("fpModo").value = (f.modo === "pool") ? "pool" : "destino";
+  _fpPool = Array.isArray(f.pool_logins) ? f.pool_logins.slice() : [];
+  fpPoolRender(); fpModoToggle();
   $("fpOperador").value = f.login_destino || "";
   $("fpNome").value = f.nome || "";
   $("fpTipo").value = f.tipo || "talentos";
@@ -3413,15 +3450,20 @@ function fpEditar(id) {
 }
 async function fpSalvar() {
   const msg = $("fpMsg");
+  const modo = ($("fpModo") && $("fpModo").value === "pool") ? "pool" : "destino";
   const login = $("fpOperador").value;
   const sheetId = fpExtrairSheetId($("fpLink").value);
-  if (!login) { msg.textContent = "❌ Escolha a operação de destino."; return; }
+  if (modo === "pool") {
+    if (!_fpPool.length) { msg.textContent = "❌ Adicione ao menos 1 operador na fila compartilhada."; return; }
+  } else if (!login) { msg.textContent = "❌ Escolha a operação de destino."; return; }
   if (!sheetId) { msg.textContent = "❌ Cole o link da planilha do Google (ou o ID dela)."; return; }
   if (!$("fpAba").value.trim()) { msg.textContent = "❌ Informe o nome da aba."; return; }
   if (!$("fpColNome").value.trim() || !$("fpColTel").value.trim()) { msg.textContent = "❌ Mapeie ao menos as colunas de Nome e Telefone."; return; }
   const fonte = {
     id: $("fpId").value || null,
-    login_destino: login,
+    modo: modo,
+    login_destino: modo === "pool" ? "" : login,
+    pool_logins: modo === "pool" ? _fpPool : [],
     nome: $("fpNome").value.trim(),
     sheet_id: sheetId,
     aba: $("fpAba").value.trim(),
@@ -3441,7 +3483,8 @@ async function fpSalvar() {
     const r = await rpc("rpc_admin_fonte_salvar", { p_admin_password: ADMIN_PASS, p_fonte: fonte });
     if (!r || !r.ok) throw new Error((r && r.error) || "Falhou");
     // Nome da empresa fica no cadastro do operador (vira {empresa} na mensagem).
-    if (empresa) {
+    // Só no modo destino (1 operador); no pool o {empresa} é por operador.
+    if (empresa && login) {
       await rpc("rpc_admin_set_empresa_msg", { p_admin_password: ADMIN_PASS, p_login: login, p_empresa: empresa })
         .then(x => { if (x && x.ok) { const u = (USUARIOS_COLETOR_CACHE || []).find(y => y.login === login); if (u) u.empresa_msg = empresa; } })
         .catch(() => {});
@@ -3462,6 +3505,8 @@ async function fpExcluir(id, nome) {
 }
 $("btnFpSalvar")?.addEventListener("click", fpSalvar);
 $("btnFpLimpar")?.addEventListener("click", fpLimparForm);
+$("fpModo")?.addEventListener("change", fpModoToggle);
+$("btnFpPoolAdd")?.addEventListener("click", fpPoolAdd);
 $("fpOperador")?.addEventListener("focus", fpPreencherOperadores);
 
 // ===== Máquinas (sinal de vida das extensões — SQL SAUDE_1) =====

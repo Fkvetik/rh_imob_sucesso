@@ -1,0 +1,526 @@
+/**
+ * Backend — Catho Coletor v2.0 + ponte com o Disparador
+ *
+ * Planilha única com 3 tipos de aba:
+ *  - "USUARIOS": login | senha | nome_operador | ativo
+ *  - "MAE": todos os leads coletados, de todos os operadores (auditoria)
+ *  - "<login>": uma aba por operador, é o que o disparador lê/atualiza
+ *
+ * Ações (POST JSON, action:):
+ *  - login            {usuario, senha} -> {ok, nome_operador, token}
+ *  - submit_lead      {usuario, token, lead:{...}} -> grava na MAE + na aba do operador (Status=NOVO)
+ *  - list_pending     {usuario, token} -> leads com Status=NOVO/PAUSADO (usado pelo disparador/Wazap)
+ *  - list_leads       {usuario, token} -> TODOS os leads não excluídos (usado pelo popup pra revisão)
+ *  - delete_lead      {usuario, token, row} -> marca lead como EXCLUIDO (some da lista e do disparo)
+ *  - update_status    {usuario, token, row, status} -> ENVIADO | PAUSADO | ENCERRADO
+ *  - campaign_action   {usuario, token, action_type:"pause_all"|"resume_all"|"end_campaign"}
+ *  - save_campaign_config {usuario, token, config:{frase1,frase2,frase3,intervalo,horaInicio,horaFim}}
+ *  - get_campaign_config  {usuario, token} -> config salva desse operador
+ */
+
+const OPERADOR_HEADERS = [
+  "NomeCompleto","PrimeiroNome","Telefone","Telefone2","Email","ProfissaoOuCargo",
+  "PretensaoSalarial","UltimoSalario","AtualizadoEm","DataNascimento","Sexo","EstadoCivil","IdadeTexto",
+  "RegiaoCidade","Cidade","EstadoUF","Bairro","Endereco","CEP",
+  "RegiaoMacro","BairroMacro","MicroRegiao","Latitude","Longitude","GeoStatus",
+  "ResumoCV","Qualificacoes","ExperienciaProfissional","Idiomas",
+  "PerfilURL","FiltroOrigem","Status","DataColeta","DataEnvio","UltimaMensagem","DataAgendamento",
+  "NomeOperador","Origem","NomeCampanha"
+];
+
+// Faixas de CEP -> Região/Bairro macro, embutidas direto no código (mesmos dados do
+// arquivo "unificando bases catho+PUBLICADO - cep", só cobre São Paulo capital).
+// Antes isso lia uma aba "cep" na própria planilha, mas a Planilha Mãe nunca teve
+// essa aba criada — RegiaoMacro/BairroMacro/MicroRegiao saíam sempre em branco
+// mesmo com GeoStatus=GEOCODIFICADO (lat/long vêm de outra fonte, o Geocoder do Maps).
+const CEP_RANGES = [
+  ['Centro', 'CENTRO – Sé / Santa Efigênia / República / Centro', 1000, 1099],
+  ['Centro', 'BOM RETIRO – Barra Funda / Bom Retiro / Luz / Ponte Pequena', 1100, 1199],
+  ['Centro', 'VILA BUARQUE – Santa Cecília/ Pacaembú / Sumaré / Higienópolis / Consolação', 1200, 1299],
+  ['Centro', 'CONSOLAÇÃO – Consolação / Bela Vista', 1300, 1399],
+  ['Centro', 'JARDINS – Cerqueira César / Jardim Paulista / Jardim América / Jardim Europa', 1400, 1499],
+  ['Centro', 'LIBERDADE – Liberdade / Cambuci / Aclimação / Vila Monumento / Jardimda Glória', 1500, 1599],
+  ['Zona Norte', 'SANTANA – Santana / Carandiru / Vila Guilherme / Jardim São Paulo', 2000, 2099],
+  ['Zona Norte', 'VILA MARIA – Vila Maria / Parque Novo Mundo / Jardim Japão', 2100, 2199],
+  ['Zona Norte', 'JAÇANÃ E TUCURUVI – Tucuruvi / Jaçanã / Parque Edu Chaves / Vila Medeiros / Vila Edi', 2200, 2299],
+  ['Zona Norte', 'TREMEMBÉ – Jardim Tremembé / Barro Branco / Água Fria', 2300, 2399],
+  ['Zona Norte', 'MANDAQUI – Mandaqui / Imirim / Lausane Paulista / Santa Teresinha', 2400, 2499],
+  ['Zona Norte', 'CASA VERDE – Casa Verde / Parque Peruche', 2500, 2599],
+  ['Zona Norte', 'CACHOEIRINHA – Vila Nova Cachoeirinha / Jardim Peri Peri', 2600, 2699],
+  ['Zona Norte', 'LIMÃO – Limão / Nossa Senhora do Ó / Itaberaba', 2700, 2799],
+  ['Zona Norte', 'BRASILÂNDIA – Brasilândia / Morro Grande', 2800, 2899],
+  ['Zona Norte', 'FREGUESIA DO Ó – Freguesia do Ó / Pirituba / Piqueri', 2900, 2999],
+  ['Zona Leste', 'BRÁS – Belenzinho / Brás / Belém / Pari / Canindé / Catumbi / ParqueS.Jorge', 3000, 3099],
+  ['Zona Leste', 'MOÓCA – Moóca / Alto da Moóca / Vila Prudente / A. Rosa / Quarta Parada / Parque Moóca / Vila Zelina', 3100, 3199],
+  ['Zona Leste', 'SÃO LUCAS – VilaEma / Parque São Lucas / Vila Alpina / Sapopemba', 3200, 3299],
+  ['Zona Leste', 'ANÁLIA FRANCO – Tatuapé / Vila Formosa / Jardim Colorado / Vila Gomes Cardim / JardimAnália Franco', 3300, 3399],
+  ['Zona Leste', 'CARRÃO E ARICANDUVA – Vila Carrão / Carrãozinho', 3400, 3499],
+  ['Zona Leste', 'VILA MATILDE – Vila Matilde / Cidade Patriarca / Artur Alvim', 3500, 3599],
+  ['Zona Leste', 'PENHA – Penha / Vila Esperança / Vila Ré / Cidade A. E. Carvalho', 3600, 3699],
+  ['Zona Leste', 'CANGAÍBA – Cangaiba / Engenho Goulart / Ponte Rasa', 3700, 3799],
+  ['Zona Leste', 'ERMELINO MATARAZZO – Ermelino Matarazzo / Vila Paranaguá', 3800, 3899],
+  ['Zona Leste', 'SÃO MATEUS – São Mateus / Iguaçu', 3900, 3999],
+  ['Zona Leste', 'SÃO MIGUEL PAULISTA', 8000, 8099],
+  ['Zona Leste', 'ITAIM PAULISTA', 8100, 8199],
+  ['Zona Leste', 'ITAQUERA', 8200, 8299],
+  ['Zona Leste', 'SÃO MATEUS', 8300, 8399],
+  ['Zona Leste', 'GUAIANAZES', 8400, 8499],
+  ['Zona Sul', 'MOEMA E VILA MARIANA (OESTE) – Vila Mariana / Vila Clementino / Paraíso / Indianópolis / Moema / Planalto Paulista / Mirandópolis', 4000, 4099],
+  ['Zona Sul', 'SAÚDE E VILA MARIANA (LESTE) – Jardim Glória / Saúde / Água Funda / Vila Mercês / Vila Liviero', 4100, 4199],
+  ['Zona Sul', 'IPIRANGA – Ipiranga / Vila Carioca / Sacomã / Moinho Velho / São João Clímaco', 4200, 4299],
+  ['Zona Sul', 'JABAQUARA – Jabaquara / Jardim Aeroporto / Vila Sta Catarina / Vila Guarani / Vila Mascote', 4300, 4399],
+  ['Zona Sul', 'CIDADE ADEMAR – Cidade Ademar / Pedreira / Jardim Miriam / Americanópolis', 4400, 4499],
+  ['Zona Sul', 'ITAIM BIBI – Brooklin Novo / Itaim Bibi / Vila Olímpia / Moema / Vila Nova Conceição', 4500, 4599],
+  ['Zona Sul', 'CAMPO BELO – Brooklin Paulista / Campo Belo / Aeroporto / Cidade Ademar / Campo Grande / Jurubatuba / Chácara Flora / Chácara Monte Alegre', 4600, 4699],
+  ['Zona Sul', 'SANTO AMARO – Santo Amaro / Chácara Santo Antônio / Granja Julieta / Socorro / Veleiros / Interlagos / Alto da Boa Vista', 4700, 4799],
+  ['Zona Sul', 'CIDADE DUTRA E GRAJAÚ – Cidade Dutra / Rio Bonito / Parque Grajaú / Parelheiros', 4800, 4899],
+  ['Zona Sul', 'GUARAPIRANGA – Guarapiranga / Capela do Socorro', 4900, 4999],
+  ['Zona Oeste', 'LAPA E PERDIZES – Lapa / Perdizes / Água Branca / Alto da Lapa / Vila Anastácia / Pompéia / Vila Romana', 5000, 5099],
+  ['Zona Oeste', 'PIRITUBA E JARAGUÁ – Vila Jaguara / Pirituba / Parque São Domingos', 5100, 5199],
+  ['Zona Oeste', 'PERUS – Jaraguá / Perus', 5200, 5299],
+  ['Zona Oeste', 'JAGUARÉ E LEOPOLDINA – Vila Leopoldina / Ceasa / Jaguaré / Rio Pequeno / Vila Hamburguesa / Vila Remédios', 5300, 5399],
+  ['Zona Oeste', 'PINHEIROS – Pinheiros / Vila Madalena / Alto de Pinheiros', 5400, 5499],
+  ['Zona Oeste', 'BUTANTÃ – Butantã / Caxingui / Cidade Universitária (USP) / JardimPeri-Peri / JardimBonfiglioli', 5500, 5599],
+  ['Zona Oeste', 'MORUMBI – Cidade Jardim / Morumbi / Vila Sônia / Jardim Guedala / Jardim Leonor / Real Parque', 5600, 5699],
+  ['Zona Oeste', 'CAMPO LIMPO – Campo Limpo / Pirajuçara', 5700, 5799],
+  ['Zona Oeste', 'CAPÃO REDONDO – Capão Redondo / Vila Das Belezas', 5800, 5899],
+];
+
+const MAE_HEADERS = ["Operador", ...OPERADOR_HEADERS];
+
+// Config de campanha (1 linha por operador)
+const CAMPANHA_HEADERS = ["login","Frase1","Frase2","Frase3","Intervalo","HoraInicio","HoraFim","StatusCampanha","AtualizadoEm"];
+const CAMPANHA_TAB = "CAMPANHAS";
+const INTERVALOS_VALIDOS = ["6-10","10-15","12-20"];
+
+function doPost(e){
+  const lock = LockService.getScriptLock();
+  try{
+    lock.waitLock(20000);
+    const body = (e && e.postData && e.postData.contents) || "";
+    if (!body) return _json({ok:false, error:"empty body"});
+
+    let p;
+    try{ p = JSON.parse(body); }
+    catch(err){ return _json({ok:false, error:"invalid json"}); }
+
+    const action = String(p.action||"").trim();
+
+    if (action === "login") return _login(p);
+
+    // espelho: recebe leads do servidor rhimob.com.br (confere a sessão e manda o segredo),
+    // só pra manter a planilha mãe alimentada pra quem prefere olhar por lá.
+    if (action === "mirror_lead"){
+      // Só aceita espelho vindo do servidor rhimob.com.br (que conhece o segredo).
+      const segredo = PropertiesService.getScriptProperties().getProperty('SEGREDO');
+      if (!segredo || String(p.segredo||"") !== segredo) return _json({ok:false, error:"nao autorizado"});
+      const login = String(p.usuario||"").trim();
+      if (!login) return _json({ok:false, error:"usuario ausente"});
+      return _submitLead(p, login);
+    }
+
+    // demais ações exigem sessão válida
+    const auth = _checkAuth(p);
+    if (!auth.ok) return _json({ok:false, error:auth.error});
+
+    if (action === "submit_lead") return _submitLead(p, auth.login);
+    if (action === "list_pending") return _listPending(p, auth.login);
+    if (action === "list_leads") return _listLeads(p, auth.login);
+    if (action === "delete_lead") return _deleteLead(p, auth.login);
+    if (action === "update_status") return _updateStatus(p, auth.login);
+    if (action === "campaign_action") return _campaignAction(p, auth.login);
+    if (action === "save_campaign_config") return _saveCampaignConfig(p, auth.login);
+    if (action === "get_campaign_config") return _getCampaignConfig(p, auth.login);
+
+    return _json({ok:false, error:"unknown action"});
+  } catch(err2){
+    return _json({ok:false, error:String(err2)});
+  } finally {
+    try{ lock.releaseLock(); }catch(_){ }
+  }
+}
+
+// ===== Auth =====
+function _usuariosSheet_(){
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('USUARIOS');
+  if (!sh){
+    sh = ss.insertSheet('USUARIOS');
+    sh.getRange(1,1,1,4).setValues([["login","senha","nome_operador","ativo"]]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function _findUsuario_(login){
+  const sh = _usuariosSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) return null;
+  const vals = sh.getRange(2,1,last-1,4).getValues();
+  for (const r of vals){
+    if (String(r[0]||'').trim().toLowerCase() === String(login||'').trim().toLowerCase()){
+      return { login: r[0], senha: r[1], nome_operador: r[2], ativo: r[3] };
+    }
+  }
+  return null;
+}
+
+function _login(p){
+  const usuario = String(p.usuario||'').trim();
+  const senha = String(p.senha||'');
+  const u = _findUsuario_(usuario);
+  if (!u) return _json({ok:false, error:'Usuário não encontrado'});
+  if (u.ativo === false || String(u.ativo).toUpperCase() === 'NAO') return _json({ok:false, error:'Usuário inativo'});
+  if (String(u.senha) !== senha) return _json({ok:false, error:'Senha incorreta'});
+
+  const token = Utilities.base64Encode(Utilities.newBlob(usuario + ':' + new Date().getTime()).getBytes());
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('tok_' + usuario, token);
+
+  return _json({ ok:true, nome_operador: u.nome_operador, token });
+}
+
+function _checkAuth(p){
+  const usuario = String(p.usuario||'').trim();
+  const token = String(p.token||'');
+  if (!usuario || !token) return { ok:false, error:'Sessão inválida' };
+  const props = PropertiesService.getScriptProperties();
+  const saved = props.getProperty('tok_' + usuario);
+  if (!saved || saved !== token) return { ok:false, error:'Sessão expirada, faça login novamente' };
+  return { ok:true, login: usuario };
+}
+
+// ===== Sheets do operador =====
+// Garante que a linha 1 (cabeçalho) sempre bate com OPERADOR_HEADERS/MAE_HEADERS atuais,
+// mesmo em abas criadas por uma versão antiga do backend (evita dados desalinhados do cabeçalho).
+function _ensureHeaders_(sh, headers){
+  const current = sh.getRange(1,1,1,Math.max(1,sh.getLastColumn())).getValues()[0].map(x=>String(x||'').trim());
+  const same = current.length === headers.length && headers.every((h,i)=> current[i] === h);
+  if (!same){
+    sh.getRange(1,1,1,headers.length).setValues([headers]);
+    sh.setFrozenRows(1);
+  }
+}
+
+function _operadorSheet_(login){
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(login);
+  if (!sh) sh = ss.insertSheet(login);
+  _ensureHeaders_(sh, OPERADOR_HEADERS);
+  return sh;
+}
+
+function _maeSheet_(){
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('MAE');
+  if (!sh) sh = ss.insertSheet('MAE');
+  _ensureHeaders_(sh, MAE_HEADERS);
+  return sh;
+}
+
+// Evita duplicar o mesmo currículo (PerfilURL) na aba do operador quando o mesmo filtro roda de novo.
+function _findRowByPerfilUrl_(sh, perfilUrl){
+  if (!perfilUrl) return 0;
+  const map = _colIndex_(sh);
+  const colUrl = map['PerfilURL'];
+  if (!colUrl) return 0;
+  const last = sh.getLastRow();
+  if (last < 2) return 0;
+  const vals = sh.getRange(2, colUrl, last-1, 1).getValues();
+  for (let i=0; i<vals.length; i++){
+    if (String(vals[i][0]||'').trim() === perfilUrl.trim()) return i+2;
+  }
+  return 0;
+}
+
+function _submitLead(p, login){
+  const lead = p.lead || {};
+  const now = new Date();
+  const geo = _enrichGeo_(lead);
+
+  const row = OPERADOR_HEADERS.map(h => {
+    if (h === 'Status') return 'NOVO';
+    if (h === 'DataColeta') return now;
+    if (h === 'DataEnvio') return '';
+    if (geo.hasOwnProperty(h)) return geo[h];
+    return lead[h] != null ? String(lead[h]) : '';
+  });
+
+  const sh = _operadorSheet_(login);
+  const existingRow = _findRowByPerfilUrl_(sh, lead.PerfilURL);
+  if (existingRow){
+    // já existe: atualiza os dados na mesma linha em vez de duplicar (preserva Status se já não for NOVO)
+    const map = _colIndex_(sh);
+    const curStatus = map['Status'] ? String(sh.getRange(existingRow, map['Status']).getValue()||'').toUpperCase() : '';
+    sh.getRange(existingRow, 1, 1, row.length).setValues([row]);
+    if (curStatus && curStatus !== 'NOVO' && map['Status']) sh.getRange(existingRow, map['Status']).setValue(curStatus);
+    return _json({ok:true, updated:true});
+  }
+
+  sh.appendRow(row);
+  _maeSheet_().appendRow([login, ...row]);
+
+  return _json({ok:true});
+}
+
+// ===== Geo: CEP -> Região/Bairro macro + geocoding (lat/long) =====
+function _lookupCepRegion_(cepDigits){
+  if (!cepDigits || cepDigits.length < 5) return null;
+  const prefix = Number(cepDigits.slice(0,5));
+  if (isNaN(prefix)) return null;
+
+  for (let i=0; i<CEP_RANGES.length; i++){
+    const [regiao, bairroMacro, start, end] = CEP_RANGES[i];
+    if (prefix >= start && prefix <= end){
+      return {
+        RegiaoMacro: regiao,
+        BairroMacro: bairroMacro,
+        MicroRegiao: bairroMacro.split('–')[0].split('-')[0].trim()
+      };
+    }
+  }
+  return null;
+}
+
+function _geocode_(lead){
+  const candidates = [];
+  const cep = String(lead.CEP||'').trim();
+  const cidade = String(lead.Cidade||'').trim();
+  const uf = String(lead.EstadoUF||'').trim() || 'SP';
+  const bairro = String(lead.Bairro||'').trim();
+  const endereco = String(lead.Endereco||'').trim();
+
+  if (cep) candidates.push(cep + ', Brasil');
+  if (endereco && cidade) candidates.push([endereco, bairro, cidade, uf, 'Brasil'].filter(Boolean).join(', '));
+  if (bairro && cidade) candidates.push([bairro, cidade, uf, 'Brasil'].filter(Boolean).join(', '));
+  if (cidade) candidates.push([cidade, uf, 'Brasil'].filter(Boolean).join(', '));
+
+  for (let i=0; i<candidates.length; i++){
+    try{
+      const resp = Maps.newGeocoder().setLanguage('pt-BR').geocode(candidates[i]);
+      const result = ((resp||{}).results||[])[0];
+      const loc = result && result.geometry && result.geometry.location;
+      if (loc && loc.lat != null && loc.lng != null){
+        return { Latitude: String(loc.lat), Longitude: String(loc.lng) };
+      }
+    }catch(err){}
+  }
+  return null;
+}
+
+function _enrichGeo_(lead){
+  const cepDigits = String(lead.CEP||'').replace(/\D+/g,'');
+  const out = { RegiaoMacro:'', BairroMacro:'', MicroRegiao:'', Latitude:'', Longitude:'', GeoStatus:'' };
+
+  const cepMatch = _lookupCepRegion_(cepDigits);
+  if (cepMatch){
+    out.RegiaoMacro = cepMatch.RegiaoMacro;
+    out.BairroMacro = cepMatch.BairroMacro;
+    out.MicroRegiao = cepMatch.MicroRegiao;
+    out.GeoStatus = 'CEP_MAPEADO';
+  }
+
+  if (cepDigits || lead.Endereco || lead.Bairro || lead.Cidade){
+    const geo = _geocode_(lead);
+    if (geo){
+      out.Latitude = geo.Latitude;
+      out.Longitude = geo.Longitude;
+      out.GeoStatus = out.GeoStatus ? out.GeoStatus + '+GEOCODIFICADO' : 'GEOCODIFICADO';
+    }
+  }
+
+  if (!out.GeoStatus) out.GeoStatus = 'SEM_GEO';
+  return out;
+}
+
+function _colIndex_(sh){
+  const last = sh.getLastColumn();
+  const headers = sh.getRange(1,1,1,last).getValues()[0].map(x=>String(x||'').trim());
+  const map = {};
+  headers.forEach((h,i)=>{ if(h) map[h]=i+1; });
+  return map;
+}
+
+function _listPending(p, login){
+  const sh = _operadorSheet_(login);
+  const map = _colIndex_(sh);
+  const last = sh.getLastRow();
+  if (last < 2) return _json({ok:true, leads:[]});
+
+  const num = last - 1;
+  const vals = sh.getRange(2,1,num,sh.getLastColumn()).getValues();
+  const leads = [];
+  vals.forEach((r, i) => {
+    const status = String(r[(map['Status']||9)-1]||'').toUpperCase();
+    if (status === 'ENVIADO' || status === 'ENCERRADO' || status === 'EXCLUIDO') return;
+    leads.push({
+      row: i+2,
+      NomeCompleto: r[(map['NomeCompleto']||1)-1],
+      Telefone: r[(map['Telefone']||2)-1],
+      Status: status || 'NOVO'
+    });
+  });
+  return _json({ok:true, leads});
+}
+
+function _listLeads(p, login){
+  const sh = _operadorSheet_(login);
+  const map = _colIndex_(sh);
+  const last = sh.getLastRow();
+  if (last < 2) return _json({ok:true, leads:[]});
+
+  const num = last - 1;
+  const vals = sh.getRange(2,1,num,sh.getLastColumn()).getValues();
+  const leads = [];
+  vals.forEach((r, i) => {
+    const status = String(r[(map['Status']||1)-1]||'').toUpperCase();
+    if (status === 'EXCLUIDO') return;
+    const dataEnvio = map['DataEnvio'] ? r[map['DataEnvio']-1] : '';
+    leads.push({
+      row: i+2,
+      NomeCompleto: r[(map['NomeCompleto']||1)-1] || '',
+      Telefone: r[(map['Telefone']||1)-1] || '',
+      Email: r[(map['Email']||1)-1] || '',
+      ProfissaoOuCargo: r[(map['ProfissaoOuCargo']||1)-1] || '',
+      Cidade: r[(map['Cidade']||1)-1] || '',
+      Bairro: r[(map['Bairro']||1)-1] || '',
+      Status: status || 'NOVO',
+      UltimaMensagem: map['UltimaMensagem'] ? String(r[map['UltimaMensagem']-1]||'') : '',
+      DataEnvio: dataEnvio ? String(dataEnvio) : '',
+      DataAgendamento: map['DataAgendamento'] ? String(r[map['DataAgendamento']-1]||'') : ''
+    });
+  });
+  return _json({ok:true, leads});
+}
+
+function _deleteLead(p, login){
+  const row = parseInt(p.row,10);
+  if (!row || row < 2) return _json({ok:false, error:'row inválida'});
+  const sh = _operadorSheet_(login);
+  const map = _colIndex_(sh);
+  if (!map['Status']) return _json({ok:false, error:'coluna Status não encontrada'});
+  sh.getRange(row, map['Status']).setValue('EXCLUIDO');
+  return _json({ok:true});
+}
+
+// ===== Config de campanha =====
+function _campanhaSheet_(){
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(CAMPANHA_TAB);
+  if (!sh){
+    sh = ss.insertSheet(CAMPANHA_TAB);
+    sh.getRange(1,1,1,CAMPANHA_HEADERS.length).setValues([CAMPANHA_HEADERS]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function _findCampanhaRow_(sh, login){
+  const last = sh.getLastRow();
+  if (last < 2) return 0;
+  const vals = sh.getRange(2,1,last-1,1).getValues();
+  for (let i=0; i<vals.length; i++){
+    if (String(vals[i][0]||'').trim().toLowerCase() === login.toLowerCase()) return i+2;
+  }
+  return 0;
+}
+
+function _saveCampaignConfig(p, login){
+  const cfg = p.config || {};
+  const intervalo = String(cfg.intervalo||'').trim();
+  if (intervalo && INTERVALOS_VALIDOS.indexOf(intervalo) === -1){
+    return _json({ok:false, error:'intervalo inválido, use: ' + INTERVALOS_VALIDOS.join(', ')});
+  }
+
+  const sh = _campanhaSheet_();
+  let row = _findCampanhaRow_(sh, login);
+  if (!row) row = sh.getLastRow() + 1;
+
+  const values = [
+    login,
+    String(cfg.frase1||''),
+    String(cfg.frase2||''),
+    String(cfg.frase3||''),
+    intervalo || '10-15',
+    String(cfg.horaInicio||'08:00'),
+    String(cfg.horaFim||'19:00'),
+    String(cfg.statusCampanha||'PAUSADA'),
+    new Date()
+  ];
+  sh.getRange(row, 1, 1, values.length).setValues([values]);
+  return _json({ok:true});
+}
+
+function _getCampaignConfig(p, login){
+  const sh = _campanhaSheet_();
+  const row = _findCampanhaRow_(sh, login);
+  if (!row) return _json({ok:true, config:null});
+
+  const vals = sh.getRange(row,1,1,CAMPANHA_HEADERS.length).getValues()[0];
+  const config = {};
+  CAMPANHA_HEADERS.forEach((h,i)=> config[h] = vals[i]);
+  return _json({ok:true, config: {
+    frase1: config.Frase1||'', frase2: config.Frase2||'', frase3: config.Frase3||'',
+    intervalo: config.Intervalo||'10-15', horaInicio: config.HoraInicio||'08:00', horaFim: config.HoraFim||'19:00',
+    statusCampanha: config.StatusCampanha||'PAUSADA'
+  }});
+}
+
+function _updateStatus(p, login){
+  const row = parseInt(p.row,10);
+  const status = String(p.status||'').toUpperCase();
+  if (!row || row < 2) return _json({ok:false, error:'row inválida'});
+  if (!['NOVO','ENVIADO','AGENDADO','PAUSADO','ENCERRADO'].includes(status)) return _json({ok:false, error:'status inválido'});
+
+  const sh = _operadorSheet_(login);
+  const map = _colIndex_(sh);
+  sh.getRange(row, map['Status']||9).setValue(status);
+  if (status === 'ENVIADO' && map['DataEnvio']) sh.getRange(row, map['DataEnvio']).setValue(new Date());
+  if (p.message && map['UltimaMensagem']) sh.getRange(row, map['UltimaMensagem']).setValue(String(p.message));
+  if (p.agendamento && map['DataAgendamento']) sh.getRange(row, map['DataAgendamento']).setValue(String(p.agendamento));
+  return _json({ok:true});
+}
+
+function _campaignAction(p, login){
+  const act = String(p.action_type||p.acao||'').trim(); // pause_all | resume_all | end_campaign
+  const sh = _operadorSheet_(login);
+  const map = _colIndex_(sh);
+  const last = sh.getLastRow();
+  if (last < 2) return _json({ok:true, affected:0});
+
+  const colStatus = map['Status']||9;
+  const num = last-1;
+  const vals = sh.getRange(2, colStatus, num, 1).getValues();
+  let affected = 0;
+
+  const newVals = vals.map(r => {
+    const cur = String(r[0]||'').toUpperCase();
+    if (cur === 'ENVIADO' || cur === 'EXCLUIDO') return [cur]; // nunca mexe no que já foi enviado ou excluído
+
+    if (act === 'pause_all' && cur !== 'PAUSADO'){ affected++; return ['PAUSADO']; }
+    if (act === 'resume_all' && cur === 'PAUSADO'){ affected++; return ['NOVO']; }
+    if (act === 'end_campaign'){ affected++; return ['ENCERRADO']; }
+    return [cur];
+  });
+
+  sh.getRange(2, colStatus, num, 1).setValues(newVals);
+
+  // reflete o status geral da campanha na aba CAMPANHAS (o Wazap pode ler daqui)
+  const campanhaStatus = act === 'pause_all' ? 'PAUSADA' : act === 'end_campaign' ? 'ENCERRADA' : act === 'resume_all' ? 'ATIVA' : '';
+  if (campanhaStatus){
+    const csh = _campanhaSheet_();
+    let crow = _findCampanhaRow_(csh, login);
+    if (!crow) crow = csh.getLastRow() + 1;
+    csh.getRange(crow, 1).setValue(login);
+    csh.getRange(crow, CAMPANHA_HEADERS.indexOf('StatusCampanha')+1).setValue(campanhaStatus);
+    csh.getRange(crow, CAMPANHA_HEADERS.indexOf('AtualizadoEm')+1).setValue(new Date());
+  }
+
+  return _json({ok:true, affected});
+}
+
+function _json(obj){
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}

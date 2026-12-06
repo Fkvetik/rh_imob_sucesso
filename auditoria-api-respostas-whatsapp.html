@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RH IMOB — Auditoria: API própria de respostas WhatsApp (Fase 1)</title>
+<style>
+  :root{
+    --roxo:#2b124d; --roxo2:#5a1fd4; --neon:#a855f7; --laranja:#ff7a1a;
+    --bg:#0d0618; --card:#17102a; --line:#2a2142; --txt:#efeafd; --mut:#b3a9cf;
+    --ok:#39d353; --warn:#ffb347; --risk:#ff6b6b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:
+    radial-gradient(1100px 520px at 50% -10%,rgba(124,58,237,.30),transparent 60%),
+    radial-gradient(900px 480px at 50% 120%,rgba(255,122,26,.14),transparent 60%),var(--bg);
+    color:var(--txt);line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:900px;margin:0 auto;padding:44px 20px 90px}
+  .kick{color:var(--laranja);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+  h1{font-size:clamp(25px,5vw,38px);font-weight:900;letter-spacing:-.02em;margin:10px 0 8px;line-height:1.12}
+  .sub{color:var(--mut);font-size:16px;max-width:680px}
+  h2{font-size:21px;font-weight:900;margin:40px 0 6px;display:flex;align-items:center;gap:10px;scroll-margin-top:16px}
+  h2 .n{flex:0 0 34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--roxo2),var(--laranja));
+    display:inline-flex;align-items:center;justify-content:center;font-size:15px;color:#fff;font-weight:900}
+  h3{font-size:16px;font-weight:800;margin:20px 0 4px;color:#e9ddff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-top:14px}
+  .diag{background:linear-gradient(135deg,rgba(124,58,237,.16),rgba(255,122,26,.09));border-color:rgba(168,85,247,.32)}
+  p{color:var(--txt);margin:7px 0}
+  .mut{color:var(--mut)}
+  code{background:#0c0718;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px;color:#ffd9b0;font-family:"SF Mono",Consolas,monospace}
+  ul{list-style:none;margin:8px 0 0}
+  li{position:relative;padding-left:24px;margin:7px 0;color:var(--txt)}
+  li::before{content:'';position:absolute;left:2px;top:9px;width:8px;height:8px;border-radius:50%;
+    background:var(--laranja);box-shadow:0 0 10px rgba(255,122,26,.6)}
+  .tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:20px;margin-left:6px;vertical-align:middle}
+  .tag.ok{background:rgba(57,211,83,.15);color:#7ee89a;border:1px solid rgba(57,211,83,.35)}
+  .tag.reuse{background:rgba(168,85,247,.15);color:#d6b4ff;border:1px solid rgba(168,85,247,.4)}
+  .tag.risk{background:rgba(255,107,107,.15);color:#ff9d9d;border:1px solid rgba(255,107,107,.4)}
+  .tag.gap{background:rgba(255,179,71,.15);color:#ffd08a;border:1px solid rgba(255,179,71,.4)}
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .toc a{font-size:13px;color:#d6c9f5;text-decoration:none;background:#120b24;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+  .toc a:hover{border-color:var(--neon)}
+  /* diagramas */
+  .flow{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .row{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
+  .box{flex:1;min-width:150px;background:#130c26;border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  .box b{display:block;font-size:13.5px}
+  .box span{color:var(--mut);font-size:12px}
+  .box.in{border-color:rgba(57,211,83,.4)}
+  .box.out{border-color:rgba(255,122,26,.45)}
+  .box.db{border-color:rgba(168,85,247,.45)}
+  .box.prov{border-color:rgba(90,31,212,.6);background:#1a1030}
+  .arrow{align-self:center;color:var(--laranja);font-weight:900;font-size:18px;padding:0 2px}
+  .down{text-align:center;color:var(--neon);font-size:16px;margin:-2px 0}
+  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:#cbb8f0;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  td code{white-space:nowrap}
+  .step{border-left:3px solid var(--roxo2)}
+  .step h3{margin-top:2px}
+  .meta{display:grid;grid-template-columns:120px 1fr;gap:2px 10px;margin-top:8px;font-size:13.5px}
+  .meta div:nth-child(odd){color:var(--mut);font-weight:700}
+  .pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:#241539;border:1px solid var(--line);color:#d6c9f5;margin:2px 4px 2px 0}
+  .decide{background:linear-gradient(135deg,rgba(255,122,26,.14),rgba(124,58,237,.12));border:1px solid rgba(255,179,71,.4)}
+  .foot{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);color:var(--mut);font-size:13px;text-align:center}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:var(--mut)}
+  .note{font-size:13px;color:var(--mut);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kick">Fase 1 · Somente auditoria · nada foi alterado</div>
+  <h1>API própria de respostas no WhatsApp — diagnóstico e arquitetura</h1>
+  <p class="sub">Levantamento do que já existe na RH IMOB (extensão, site, Apps Script, Supabase) para planejar, com segurança e de forma incremental, uma API própria de respostas. Cada conclusão aponta o arquivo/tabela que a sustenta. Nenhum arquivo, fila, lead ou configuração de produção foi tocado.</p>
+
+  <div class="toc">
+    <a href="#a">A · Estado atual</a>
+    <a href="#b">B · Mapa técnico</a>
+    <a href="#fluxo">Fluxo atual (diagrama)</a>
+    <a href="#c">C · API proposta</a>
+    <a href="#arq">Arquitetura (diagrama)</a>
+    <a href="#d">D · Plano</a>
+    <a href="#e">E · Recomendação</a>
+    <a href="#decisoes">Decisões a aprovar</a>
+  </div>
+
+  <!-- ====================== A ====================== -->
+  <h2 id="a"><span class="n">A</span> Estado atual</h2>
+  <p>Existem <b>dois canais de WhatsApp independentes</b>, mais um canal de e-mail que serve de modelo de fila. Não há mistura entre eles.</p>
+
+  <div class="card">
+    <h3>1 · Bolha da extensão — WhatsApp Web, 1-a-1 <span class="tag ok">ativo</span></h3>
+    <p>A extensão Chrome (<code>wa-imob-aceleradora</code>) injeta uma "bolha" no <code>web.whatsapp.com</code> e dispara <b>manualmente/assistido, uma conversa por vez</b>. Não usa Z-API — automatiza o próprio WhatsApp Web.</p>
+    <ul>
+      <li>Motor de envio em <code>worker.js</code> (<code>SENT_FAIL</code>, auto-recuperação, "sem WhatsApp" calmo) — ref. <code>rh-imob-aceleradora/CLAUDE.md</code> §"Motor de envio".</li>
+      <li>Respostas rápidas, agenda, qualificação e cartão do candidato em <code>wa_panel.js</code>.</li>
+      <li>Decisão de produto registrada: <b>não</b> fazer disparo em massa (risco de ban) — a ferramenta é 1-a-1 de propósito.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>2 · CRM Z-API em Apps Script — o "canal de respostas" <span class="tag gap">a confirmar se está ativo</span></h3>
+    <p>É aqui que vive a integração Z-API que vocês usaram "por um período" para <b>responder</b> conversas. É um conjunto de scripts do Google Apps Script + um Supabase dedicado.</p>
+    <ul>
+      <li><b>Entrada (webhook):</b> <code>06_Supabase_Orquestrador.gs</code> — Web App <code>doPost(e)</code> recebe eventos Z-API (<code>MESSAGE</code>/<code>STATUS</code>), faz upsert do lead e grava a conversa.</li>
+      <li><b>Saída (fila):</b> <code>11_..._Processador_Direto_V22.gs</code> — lê <code>crm_outbox</code> pendente a cada 1 min e envia via Z-API <code>send-text</code>. Variante para operador em <code>10_..._Operador_V15.gs</code>.</li>
+      <li><b>Dedup de conversa:</b> <code>08_..._Dedup.gs</code>. <b>Núcleo/normalização:</b> <code>01_Core.gs</code>. <b>Lembretes de agenda:</b> <code>09_..._Agenda_Lembretes.gs</code>.</li>
+      <li><b>Auto-resposta:</b> existe como <i>stub</i> ligável por operação (<code>rh06_tentarAutoResposta_</code>, lê <code>AUTO_RESPOSTA_ATIVA_&lt;op&gt;</code> das Script Properties).</li>
+    </ul>
+    <p class="note">Credenciais Z-API e a chave de serviço do CRM ficam nas <b>Script Properties</b> do projeto Apps Script (nunca no frontend). Boa prática já respeitada.</p>
+  </div>
+
+  <div class="card">
+    <h3>Supabase: 4 projetos separados <span class="tag ok">separação respeitada</span></h3>
+    <ul>
+      <li><code>COLETOR</code> · <code>RHI</code> · <code>NT</code> — os três do <code>CLAUDE.md</code> (sessões, corretores/mercado, novos talentos).</li>
+      <li><code>CRM Z-API</code> (<code>hrsqxyisqinjuieigzvc</code>) — <b>4º projeto, dedicado às tabelas <code>crm_*</code></b> (ref. comentário em <code>sql/00_tabelas_base.sql</code>). É onde a conversa/fila do WhatsApp mora.</li>
+    </ul>
+    <p class="note">Importante: <b>o site na Vercel (<code>rhimob.com.br</code>) hoje NÃO participa do envio/recepção de WhatsApp</b> — não há rota <code>crm_outbox</code>/Z-API nas functions (<code>api/</code>). Todo o canal Z-API é Apps Script + Supabase CRM.</p>
+  </div>
+
+  <h3>O que pode ser reaproveitado</h3>
+  <div class="legend">
+    <span><b class="tag reuse" style="margin:0">reutilizável</b></span>
+    <span>modelo de dados, fila, identidade e webhook já existem e são bons pontos de partida.</span>
+  </div>
+  <ul>
+    <li>Modelo de dados <code>crm_leads / crm_mensagens / crm_outbox / crm_eventos</code> — maduro, com índices e RLS <code>service_role</code>.</li>
+    <li>Identidade do lead por chave única <code>(operation, telefone_norm)</code> + normalização de telefone (<code>ap_normPhone</code>).</li>
+    <li>Idempotência: <code>crm_outbox.external_id UNIQUE</code> + <code>on_conflict</code>; dedup de entrada por <code>external_id</code> e por <code>dedup_key</code> SHA-256.</li>
+    <li>Fila com máquina de estados e evento de auditoria por mensagem (<code>crm_eventos</code>).</li>
+    <li>Padrão de "fila + cron" já provado no e-mail (<code>api/email-cron.js</code>) e monitor (<code>api/health-check.js</code>) — reaproveitável para a nova API na Vercel.</li>
+  </ul>
+
+  <!-- ====================== B ====================== -->
+  <h2 id="b"><span class="n">B</span> Mapa técnico</h2>
+
+  <h3 id="fluxo">Diagrama — fluxo atual (Z-API ⇄ CRM)</h3>
+  <div class="card diag">
+    <div class="flow">
+      <div class="row">
+        <div class="box">👤 <b>Lead no WhatsApp</b><span>manda mensagem</span></div>
+        <div class="arrow">→</div>
+        <div class="box prov">🔌 <b>Z-API</b><span>provedor (conexão)</span></div>
+        <div class="arrow">→</div>
+        <div class="box in">📥 <b>doPost(e)</b><span>06_Orquestrador (Web App)<br>?operation=NT|CRECI</span></div>
+      </div>
+      <div class="down">▼ roteia por <code>type</code>: MESSAGE / STATUS</div>
+      <div class="row">
+        <div class="box in"><b>dedup</b><span>08: external_id + SHA-256</span></div>
+        <div class="arrow">→</div>
+        <div class="box db"><b>upsert crm_leads</b><span>(operation,telefone_norm)</span></div>
+        <div class="arrow">→</div>
+        <div class="box db"><b>crm_mensagens</b><span>direction=IN</span></div>
+        <div class="arrow">→</div>
+        <div class="box db"><b>crm_eventos</b><span>MENSAGEM_RECEBIDA</span></div>
+      </div>
+      <div class="down">▼ opcional: auto-resposta ligada por operação (stub)</div>
+      <div class="row">
+        <div class="box out"><b>enfileira resposta</b><span>crm_outbox · status PENDENTE<br>rpc_crm_enfileirar_resposta</span></div>
+        <div class="arrow">→</div>
+        <div class="box out"><b>processador 1 min</b><span>11_Processador_V22<br>PENDENTE→PROCESSANDO</span></div>
+        <div class="arrow">→</div>
+        <div class="box prov">🔌 <b>Z-API send-text</b><span>ENVIADO / ERRO</span></div>
+        <div class="arrow">→</div>
+        <div class="box">👤 <b>Lead recebe</b></div>
+      </div>
+      <div class="down">▲ STATUS (entrega/leitura) volta pelo mesmo webhook → <code>crm_mensagens.status_envio</code></div>
+    </div>
+  </div>
+
+  <h3>Tabelas e o que sustentam (SQL <code>sql/00_tabelas_base.sql</code>)</h3>
+  <table>
+    <tr><th>Tabela</th><th>Papel</th></tr>
+    <tr><td><code>crm_leads</code></td><td>Lead por <code>(operation, telefone_norm)</code> · nome, cidade, profissão, status/funil, última atividade/direção.</td></tr>
+    <tr><td><code>crm_mensagens</code></td><td>Histórico IN/OUT · <code>external_id</code>, <code>dedup_key</code>, <code>status_envio</code>, <code>source</code> (ZAPI/CRM_SITE).</td></tr>
+    <tr><td><code>crm_outbox</code></td><td>Fila de saída · <code>status</code>, <code>external_id UNIQUE</code>, <code>destino_tipo</code> (LEAD/OPERADOR), <code>tentativas</code>, <code>ultimo_erro</code>.</td></tr>
+    <tr><td><code>crm_eventos</code></td><td>Auditoria (linha do tempo) por lead.</td></tr>
+    <tr><td><code>crm_quarentena</code></td><td>Mensagens fora da whitelist de campanha.</td></tr>
+    <tr><td><code>crm_agendamentos / crm_notas</code></td><td>Agenda e anotações do CRM.</td></tr>
+    <tr><td><code>crm_operacoes / crm_campanhas</code></td><td>Operações ativas (NT/CRECI/…) e campanhas (sem lista hardcoded).</td></tr>
+  </table>
+
+  <h3>Máquina de estados do envio (hoje)</h3>
+  <p><span class="pill">PENDENTE</span>→<span class="pill">PROCESSANDO</span>→<span class="pill">ENVIADO</span> / <span class="pill">ERRO</span> · desvio <span class="pill">CANCELADO_FORA_CAMPANHA</span>. A confirmação do provedor chega depois como <code>status_envio</code> (texto do ack) via webhook STATUS.</p>
+
+  <h3>Respostas às perguntas do fluxo</h3>
+  <table>
+    <tr><th>Pergunta</th><th>Resposta (com evidência)</th></tr>
+    <tr><td>Quem define o destinatário?</td><td><code>telefone_norm</code> normalizado em <code>ap_normPhone</code> (01_Core).</td></tr>
+    <tr><td>Como o nome é obtido?</td><td><code>senderName/pushName</code> do webhook → upsert em <code>crm_leads.nome</code> (06).</td></tr>
+    <tr><td>Onde a mensagem é montada?</td><td>Fila: texto já vem pronto no <code>crm_outbox.message_text</code>. Auto-resposta monta por template (06).</td></tr>
+    <tr><td>Existe fila? Onde?</td><td>Sim: <code>crm_outbox</code> no Supabase CRM.</td></tr>
+    <tr><td>Evita duplicidade?</td><td>Entrada: <code>external_id</code> + <code>dedup_key</code> (08). Saída: <code>external_id UNIQUE</code> + <code>on_conflict</code>.</td></tr>
+    <tr><td>Enviada vs entregue vs lida?</td><td>Parcial: só <code>status_envio</code> textual do ack. Não há separação forte de estados de entrega.</td></tr>
+    <tr><td>Provedor indisponível?</td><td>Item vai a <code>ERRO</code>; <b>não</b> há reenfileiramento/backoff automático no processador V22 (ver lacuna).</td></tr>
+    <tr><td>Retomada após reiniciar?</td><td>Estado está no banco (fila), então o trigger de 1 min retoma os <code>PENDENTE</code>. Mas erros ficam parados em <code>ERRO</code>.</td></tr>
+  </table>
+
+  <h3>Lacunas e riscos (não confirmáveis só pelo código)</h3>
+  <ul>
+    <li><span class="tag risk">risco</span> <b>Webhook sem verificação de origem/assinatura</b>: <code>doPost</code> aceita qualquer POST com <code>?operation=</code> e cria lead/mensagem. Exposto a webhook falsificado.</li>
+    <li><span class="tag risk">risco</span> <b>Sem opt-out/consentimento do titular</b> no fluxo de resposta. A "quarentena" é whitelist de campanha, não um "pare de me mandar".</li>
+    <li><span class="tag gap">lacuna</span> <b>Sem retentativa/backoff</b> no processador (coluna <code>tentativas</code> existe, mas não é usada para reenfileirar).</li>
+    <li><span class="tag gap">lacuna</span> <code>api_sendZapiMessage()</code> e <code>crmSupabaseRpc_()</code> são chamados (06/09/10) mas <b>não estão nos arquivos versionados</b> (01–11) — a definição vive em arquivo não sincronizado. Há <b>dois caminhos de envio</b> (direto no 11 vs <code>api_sendZapiMessage</code> no 06/10) que precisam ser unificados.</li>
+    <li><span class="tag gap">lacuna</span> RPCs <code>rpc_crm_outbox_marcar_processando/resultado</code>, <code>rpc_crm_limpar_duplicidades_mensagens</code> não estão no SQL versionado — confirmar no banco.</li>
+    <li><span class="tag gap">lacuna</span> <b>Não dá para confirmar pelo código</b> se os gatilhos de 1 min e as credenciais Z-API estão <b>ativos agora</b> — é estado de runtime (Apps Script + painel Z-API).</li>
+  </ul>
+
+  <!-- ====================== C ====================== -->
+  <h2 id="c"><span class="n">C</span> Projeto da API proposta</h2>
+  <p>Princípio: <b>separar a lógica de respostas do provedor de conexão com o WhatsApp</b>. A lógica (identidade, fila, estados, auditoria) é sua e portável; o provedor (Z-API, WhatsApp Cloud API oficial, ou a bolha da extensão) é trocável atrás de uma interface.</p>
+
+  <h3 id="arq">Diagrama — arquitetura sugerida</h3>
+  <div class="card diag">
+    <div class="flow">
+      <div class="row">
+        <div class="box prov">🔌 <b>Provedor WhatsApp</b><span>Z-API hoje · avaliar Cloud API oficial</span></div>
+        <div class="arrow">→</div>
+        <div class="box in">🛡️ <b>POST /webhook/whatsapp</b><span>verifica assinatura<br>normaliza evento</span></div>
+        <div class="arrow">→</div>
+        <div class="box db"><b>Identidade</b><span>telefone_norm + conversation_id + event_id</span></div>
+      </div>
+      <div class="down">▼</div>
+      <div class="row">
+        <div class="box"><b>Montador de resposta</b><span>nome + contexto do lead<br>(IA opcional: sugerir)</span></div>
+        <div class="arrow">→</div>
+        <div class="box out"><b>Fila de respostas</b><span>estados completos<br>+ opt-out + rate-limit</span></div>
+        <div class="arrow">→</div>
+        <div class="box"><b>Revisão humana</b><span>(opcional) aprovar antes</span></div>
+      </div>
+      <div class="down">▼</div>
+      <div class="row">
+        <div class="box out"><b>Processador + retentativa</b><span>backoff · idempotência</span></div>
+        <div class="arrow">→</div>
+        <div class="box prov">🔌 <b>Envio (provedor)</b></div>
+        <div class="arrow">→</div>
+        <div class="box db"><b>Auditoria + Monitor</b><span>eventos · alertas · pausa geral</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Responsabilidade de cada componente</h3>
+  <table>
+    <tr><th>Componente</th><th>Faz</th><th>Reaproveita</th></tr>
+    <tr><td>Webhook receiver</td><td>recebe evento, <b>verifica assinatura</b>, normaliza</td><td>lógica do <code>06</code></td></tr>
+    <tr><td>Identidade do lead</td><td><code>telefone_norm</code> + <code>conversation_id</code> + <code>event_id</code>; nunca nome como id</td><td><code>crm_leads</code>, <code>ap_normPhone</code></td></tr>
+    <tr><td>Fila de respostas</td><td>estados, prioridade, ordenação, idempotência</td><td><code>crm_outbox</code></td></tr>
+    <tr><td>Processador</td><td>retentativa com backoff, erro permanente, pausa</td><td>padrão <code>email-cron</code></td></tr>
+    <tr><td>Consentimento</td><td>opt-out, frequência, horário, volume</td><td>novo (pequeno)</td></tr>
+    <tr><td>Auditoria/Monitor</td><td>linha do tempo + alerta + pausa geral</td><td><code>crm_eventos</code>, <code>health-check</code></td></tr>
+    <tr><td>Controle de acesso</td><td>token para quem enfileira resposta</td><td>padrão <code>_ext-comum</code></td></tr>
+    <tr><td>IA (opcional)</td><td>sugerir/redigir resposta para revisão</td><td><code>api/ia-triagem.js</code>, <code>api/ia-chat.js</code></td></tr>
+  </table>
+
+  <h3>Estados propostos da mensagem</h3>
+  <p><span class="pill">PENDENTE</span><span class="pill">PROCESSANDO</span><span class="pill">ENVIADA</span><span class="pill">CONFIRMADA_PROVEDOR</span><span class="pill">FALHOU</span><span class="pill">CANCELADA</span> · opcional <span class="pill">AGUARDANDO_REVISAO</span></p>
+
+  <h3>Endpoints propostos (todos autenticados)</h3>
+  <table>
+    <tr><th>Endpoint</th><th>Finalidade</th><th>Auth</th></tr>
+    <tr><td><code>POST /webhook/whatsapp</code></td><td>receber mensagens/status do provedor</td><td>assinatura do provedor</td></tr>
+    <tr><td><code>POST /respostas</code></td><td>enfileirar resposta (lead + texto/contexto)</td><td>token interno</td></tr>
+    <tr><td><code>GET /respostas/:id</code></td><td>consultar estado</td><td>token interno</td></tr>
+    <tr><td><code>POST /respostas/:id/aprovar</code></td><td>revisão humana libera o envio</td><td>token operador</td></tr>
+    <tr><td><code>POST /fila/pausar</code></td><td>pausa geral de segurança</td><td>token admin</td></tr>
+    <tr><td><code>GET /health</code></td><td>saúde da fila/provedor (monitor)</td><td>cron/admin</td></tr>
+  </table>
+
+  <!-- ====================== D ====================== -->
+  <h2 id="d"><span class="n">D</span> Plano de implementação (incremental e reversível)</h2>
+
+  <div class="card step">
+    <h3>Etapa 1 · Endurecer o webhook (segurança)</h3>
+    <div class="meta">
+      <div>Objetivo</div><div>verificar assinatura/origem antes de gravar; rejeitar POST não autenticado.</div>
+      <div>Componentes</div><div>receiver (Apps Script atual ou nova function).</div>
+      <div>Riscos</div><div>bloquear eventos legítimos se a assinatura for mal configurada.</div>
+      <div>Testes</div><div>webhook simulado com/sem assinatura em ambiente isolado.</div>
+      <div>Conclusão</div><div>só evento assinado cria lead/mensagem.</div>
+      <div>Aprovação</div><div><b>sim</b> — mexe em entrada de produção.</div>
+    </div>
+  </div>
+  <div class="card step">
+    <h3>Etapa 2 · Consentimento e opt-out</h3>
+    <div class="meta">
+      <div>Objetivo</div><div>tabela de consentimento + bloqueio de envio para quem pediu parada.</div>
+      <div>Componentes</div><div>nova tabela + checagem no processador.</div>
+      <div>Riscos</div><div>baixo; só adiciona trava.</div>
+      <div>Testes</div><div>número fictício que pede "parar" não recebe mais.</div>
+      <div>Conclusão</div><div>opt-out respeitado 100%.</div>
+      <div>Aprovação</div><div>sim.</div>
+    </div>
+  </div>
+  <div class="card step">
+    <h3>Etapa 3 · Retentativa, backoff e idempotência</h3>
+    <div class="meta">
+      <div>Objetivo</div><div>usar <code>tentativas</code>, reenfileirar erro recuperável, parar em erro permanente.</div>
+      <div>Componentes</div><div>processador.</div>
+      <div>Riscos</div><div>reenvio duplicado se idempotência falhar — mitigar com <code>external_id</code>.</div>
+      <div>Testes</div><div>simular provedor fora do ar; confirmar 1 envio só.</div>
+      <div>Conclusão</div><div>nenhuma duplicata; erro some sozinho quando o provedor volta.</div>
+      <div>Aprovação</div><div>sim.</div>
+    </div>
+  </div>
+  <div class="card step">
+    <h3>Etapa 4 · Estados completos + confirmação de entrega</h3>
+    <div class="meta">
+      <div>Objetivo</div><div>mapear ack do provedor em ENVIADA/CONFIRMADA/FALHOU reais.</div>
+      <div>Componentes</div><div>receiver (STATUS) + fila.</div>
+      <div>Riscos</div><div>depende do que o provedor realmente entrega.</div>
+      <div>Testes</div><div>conferir cada ack em sandbox.</div>
+      <div>Conclusão</div><div>painel mostra entregue vs só enviado.</div>
+      <div>Aprovação</div><div>sim.</div>
+    </div>
+  </div>
+  <div class="card step">
+    <h3>Etapa 5 · Revisão humana (opcional) + Etapa 6 · Monitor e pausa geral</h3>
+    <div class="meta">
+      <div>Objetivo</div><div>rascunho aprovável antes do envio; alerta e botão de pausa da fila.</div>
+      <div>Componentes</div><div>estado AGUARDANDO_REVISAO + reaproveitar <code>health-check</code>.</div>
+      <div>Riscos</div><div>baixo.</div>
+      <div>Testes</div><div>pausar a fila derruba envios na hora.</div>
+      <div>Conclusão</div><div>nada sai sem supervisão quando ligado; falha gera alerta.</div>
+      <div>Aprovação</div><div>sim.</div>
+    </div>
+  </div>
+  <div class="card step">
+    <h3>Etapa 7 · IA para sugerir resposta (opcional, só depois)</h3>
+    <div class="meta">
+      <div>Objetivo</div><div>IA redige um rascunho; humano aprova (Etapa 5).</div>
+      <div>Componentes</div><div><code>api/ia-triagem.js</code>/<code>ia-chat.js</code>.</div>
+      <div>Riscos</div><div>resposta inadequada — por isso sempre com revisão.</div>
+      <div>Testes</div><div>conjunto de conversas fictícias.</div>
+      <div>Conclusão</div><div>sugestão útil, nunca envio automático sem aprovação.</div>
+      <div>Aprovação</div><div>sim.</div>
+    </div>
+  </div>
+
+  <!-- ====================== E ====================== -->
+  <h2 id="e"><span class="n">E</span> Recomendação final</h2>
+  <div class="card diag">
+    <p><b>Dá para evoluir de forma incremental — não precisa reconstruir.</b> O modelo de dados (<code>crm_*</code>), a fila (<code>crm_outbox</code>), a identidade (<code>operation + telefone_norm</code>) e o webhook já existem e são bons. A nova API é, em grande parte, <b>endurecer e completar</b> o que está lá.</p>
+    <p>Impedimentos a resolver <b>antes de escalar</b>: (1) webhook sem assinatura; (2) sem opt-out/consentimento; (3) definições ausentes (<code>api_sendZapiMessage</code> + RPCs) a localizar; (4) decidir o <b>provedor</b> e a <b>plataforma</b> (seguir no Apps Script ou unificar na Vercel, onde já estão site, cron e monitor).</p>
+  </div>
+
+  <h2 id="decisoes"><span class="n">?</span> Decisões que você precisa aprovar antes de eu implementar</h2>
+  <div class="card decide">
+    <ul>
+      <li><b>1. Provedor:</b> manter <b>Z-API</b>, migrar para a <b>WhatsApp Cloud API oficial</b> (mais estável/conforme, exige aprovação de templates), ou manter a <b>bolha da extensão</b> para 1-a-1 e a API só para casos específicos?</li>
+      <li><b>2. Plataforma:</b> construir a API na <b>Vercel</b> (unifica com site, cron e health-check) ou <b>seguir no Apps Script</b>?</li>
+      <li><b>3. Automação:</b> resposta <b>automática</b> (chatbot) ou apenas <b>rascunho com revisão humana</b> (recomendado para começar)?</li>
+      <li><b>4. Primeiro passo:</b> posso começar pela <b>Etapa 1 (segurança do webhook)</b> — a de maior risco hoje?</li>
+    </ul>
+    <p class="note">Nada será implementado sem o seu "sim" em cada etapa. Esta fase é só diagnóstico.</p>
+  </div>
+
+  <div class="foot">
+    RH IMOB · Auditoria Fase 1 — API própria de respostas WhatsApp · documento de referência (nenhuma alteração feita)
+  </div>
+</div>
+</body>
+</html>

@@ -48,18 +48,37 @@ export default async function handler(req, res) {
     }
 
     if (corpo.acao === 'ingest') {
-      const login = String(corpo.login || '').trim();
       const leads = Array.isArray(corpo.leads) ? corpo.leads : [];
-      if (!login) return send(res, 400, { ok: false, error: 'Falta o login de destino' });
       if (!leads.length) return send(res, 200, { ok: true, na_fila: 0, ja_estavam: 0, erros: 0 });
 
+      // FILA COMPARTILHADA (pool): distribui os leads em RODÍZIO entre os operadores
+      // do pool. A rotação entre lotes usa `total` (total_importados) p/ não começar
+      // sempre no mesmo. Cada operador recebe sua fatia pela MESMA RPC de inserir.
+      const pool = (corpo.modo === 'pool' && Array.isArray(corpo.pool))
+        ? corpo.pool.map(x => String(x || '').trim()).filter(Boolean) : [];
+      let destinos; // { login: [leads] }
+      if (pool.length) {
+        const start = (Number(corpo.total) || 0) % pool.length;
+        destinos = {};
+        leads.forEach((ld, i) => {
+          const lg = pool[(start + i) % pool.length];
+          (destinos[lg] = destinos[lg] || []).push(ld);
+        });
+      } else {
+        const login = String(corpo.login || '').trim();
+        if (!login) return send(res, 400, { ok: false, error: 'Falta o login de destino' });
+        destinos = { [login]: leads };
+      }
+
       let na_fila = 0, ja_estavam = 0, erros = 0;
-      // rpc_admin_creci_para_fila aceita até 100 por vez.
-      for (let i = 0; i < leads.length; i += 100) {
-        const lote = leads.slice(i, i + 100);
-        const r = await rpc('rpc_admin_creci_para_fila', { p_admin_password: senhaAdmin, p_login: login, p_leads: lote });
-        if (!r || r.ok !== true) return send(res, 200, { ok: false, error: (r && r.error) || 'Falha ao inserir' });
-        na_fila += r.na_fila || 0; ja_estavam += r.ja_estavam || 0; erros += r.erros || 0;
+      // rpc_admin_creci_para_fila aceita até 100 por vez, por operador.
+      for (const [login, arr] of Object.entries(destinos)) {
+        for (let i = 0; i < arr.length; i += 100) {
+          const lote = arr.slice(i, i + 100);
+          const r = await rpc('rpc_admin_creci_para_fila', { p_admin_password: senhaAdmin, p_login: login, p_leads: lote });
+          if (!r || r.ok !== true) return send(res, 200, { ok: false, error: (r && r.error) || 'Falha ao inserir' });
+          na_fila += r.na_fila || 0; ja_estavam += r.ja_estavam || 0; erros += r.erros || 0;
+        }
       }
       if (corpo.fonte_id) {
         try { await rpc('rpc_fonte_marcar_sync', { p_admin_password: senhaAdmin, p_id: Number(corpo.fonte_id), p_novos: na_fila }); } catch (_) {}

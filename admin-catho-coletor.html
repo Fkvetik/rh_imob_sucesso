@@ -588,7 +588,17 @@
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:10px 0 4px;padding:10px;border:1px dashed #d8c7df;border-radius:8px;background:#fcf9fd">
         <input type="hidden" id="fpId">
-        <div style="flex:2;min-width:180px"><label>Operação de destino (quem recebe os leads)</label><select id="fpOperador"><option value="">Escolha o operador</option></select></div>
+        <div style="flex:1;min-width:170px"><label>Modo</label><select id="fpModo"><option value="destino">1 operador (destino)</option><option value="pool">Fila compartilhada (rodízio)</option></select></div>
+        <div id="fpDestinoWrap" style="flex:2;min-width:180px"><label>Operação de destino (quem recebe os leads)</label><select id="fpOperador"><option value="">Escolha o operador</option></select></div>
+        <div id="fpPoolWrap" style="display:none;flex-basis:100%;padding:8px;border:1px solid #e4d6ec;border-radius:8px;background:#fbf7fd">
+          <label>Operadores da fila compartilhada (os leads entram em rodízio entre eles)</label>
+          <div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap">
+            <select id="fpPoolSel" style="flex:2;min-width:180px"><option value="">Escolha um operador</option></select>
+            <button id="btnFpPoolAdd" class="ghost" type="button">➕ Adicionar à fila</button>
+          </div>
+          <div id="fpPoolChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
+          <small style="color:#888">Clique no ✕ pra tirar alguém. Os leads vão sendo distribuídos um pra cada, em rodízio, entre os ativos.</small>
+        </div>
         <div style="flex:2;min-width:160px"><label>Apelido da fonte</label><input id="fpNome" type="text" maxlength="80" placeholder="Ex.: Agência X"></div>
         <div style="flex:1;min-width:150px"><label>Tipo</label><select id="fpTipo"><option value="talentos">🎓 Novos Talentos</option><option value="corretores">🏘️ Corretores CRECI</option></select></div>
         <div style="flex-basis:100%"></div>
