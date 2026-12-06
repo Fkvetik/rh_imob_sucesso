@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RH IMOB — Soluções de automação e IA para o mercado imobiliário</title>
+  <meta name="description" content="A RH IMOB cria soluções por automação e IA para o mercado imobiliário: captação, distribuição e relacionamento de leads — recrutamento de corretores e gestão de leads de venda, com tecnologia própria e personalizável." />
+  <meta name="theme-color" content="#2b124d" />
+  <meta name="robots" content="noindex, follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="RH IMOB" />
+  <meta property="og:title" content="RH IMOB — Soluções de automação e IA para o mercado imobiliário" />
+  <meta property="og:description" content="Tecnologia própria que capta, distribui e conversa com leads — recrutamento e gestão de leads de venda." />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <style>
+    :root{
+      --roxo-900:#2b124d; --roxo-700:#5a1fd4; --roxo-400:#a855f7;
+      --laranja:#ff7a1a; --laranja-2:#ff9a4d;
+      --tinta:#1a1030; --muted:#6b5f86; --linha:#ece6f6; --bg:#fbf9ff;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--tinta);background:var(--bg);line-height:1.6}
+    a{color:inherit}
+    .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+    .btn{display:inline-flex;align-items:center;gap:8px;background:var(--laranja);color:#fff;font-weight:800;text-decoration:none;padding:13px 22px;border-radius:999px;font-size:15px;box-shadow:0 8px 24px rgba(255,122,26,.35)}
+    .btn.ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.4);box-shadow:none}
+    .btn:hover{filter:brightness(1.05)}
+
+    header.top{position:sticky;top:0;z-index:10;background:rgba(43,18,77,.92);backdrop-filter:blur(8px)}
+    header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:62px}
+    .brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:900;letter-spacing:.02em;text-decoration:none}
+    .brand img{width:34px;height:34px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+
+    .hero{background:radial-gradient(1200px 500px at 20% -10%,rgba(168,85,247,.45),transparent 60%),radial-gradient(900px 500px at 100% 0%,rgba(90,31,212,.5),transparent 55%),var(--roxo-900);color:#fff;padding:72px 0 86px}
+    .hero h1{font-size:clamp(28px,5vw,46px);line-height:1.1;font-weight:950;letter-spacing:-.02em;margin:0 0 18px;max-width:18ch}
+    .hero h1 b{color:var(--laranja);font-weight:950}
+    .hero p.lead{font-size:clamp(16px,2.3vw,19px);color:#e8ddff;max-width:60ch;margin:0 0 28px}
+    .hero .cta{display:flex;gap:14px;flex-wrap:wrap}
+    .stats{display:flex;gap:30px;flex-wrap:wrap;margin-top:40px}
+    .stat b{display:block;font-size:24px;font-weight:950;color:#fff}
+    .stat span{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#c6b4ef;font-weight:700}
+
+    section{padding:64px 0}
+    section h2{font-size:clamp(22px,3.5vw,32px);font-weight:900;letter-spacing:-.02em;margin:0 0 10px;text-align:center}
+    section .sub{text-align:center;color:var(--muted);max-width:60ch;margin:0 auto 42px;font-size:15.5px}
+
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px}
+    .card{background:#fff;border:1px solid var(--linha);border-radius:16px;padding:26px 24px}
+    .card .ic{font-size:26px;margin-bottom:12px}
+    .card .tag{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--laranja);background:#fff1e4;padding:3px 10px;border-radius:999px;margin-bottom:10px}
+    .card h3{font-size:16px;font-weight:850;margin:0 0 8px;color:var(--roxo-900)}
+    .card p{font-size:14px;color:#4a4066;margin:0}
+
+    .motor{background:var(--roxo-900);color:#fff}
+    .motor .steps{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:8px}
+    .motor .step{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px}
+    .motor .step span{color:var(--laranja);font-weight:900;margin-right:6px}
+
+    .cta-final{background:linear-gradient(120deg,var(--roxo-700),var(--roxo-400));color:#fff;text-align:center;border-radius:22px;padding:48px 28px;margin:0 20px}
+    .cta-final h2{color:#fff}
+    .cta-final p{color:#f0e8ff;max-width:52ch;margin:0 auto 24px}
+
+    footer{padding:34px 0;text-align:center;color:var(--muted);font-size:13px}
+    .draft{background:#fff3cd;color:#664d03;text-align:center;font-size:12px;padding:6px;font-weight:700}
+  </style>
+</head>
+<body>
+  <div class="draft">RASCUNHO em avaliação — página paralela (não publicada no menu). Serve pra testar a nova visão.</div>
+
+  <header class="top"><div class="wrap">
+    <a class="brand" href="/"><img src="/assets/rhimob-logo.jpg" alt="RH IMOB" onerror="this.style.display='none'">RH IMOB</a>
+    <a class="btn" href="https://wa.me/5511978725515" target="_blank" rel="noopener">Falar no WhatsApp</a>
+  </div></header>
+
+  <div class="hero"><div class="wrap">
+    <h1>Criamos <b>soluções por automação e IA</b> para o mercado imobiliário.</h1>
+    <p class="lead">Tecnologia própria que <b>capta, distribui e conversa</b> com os seus leads — do recrutamento de corretores à gestão dos leads de venda. Você gera a demanda; a nossa plataforma trabalha ela no automático, com controle total da operação.</p>
+    <div class="cta">
+      <a class="btn" href="https://wa.me/5511978725515" target="_blank" rel="noopener">Quero uma operação automatizada</a>
+      <a class="btn ghost" href="#solucoes">Ver as soluções</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>1 motor</b><span>captação · distribuição · IA · CRM</span></div>
+      <div class="stat"><b>Sob medida</b><span>personalizável por operação</span></div>
+      <div class="stat"><b>No automático</b><span>sem perder o controle</span></div>
+    </div>
+  </div></div>
+
+  <section id="solucoes"><div class="wrap">
+    <h2>O que entregamos</h2>
+    <p class="sub">A mesma tecnologia, configurada pra cada necessidade — da contratação à venda.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="tag">Recrutamento</div>
+        <div class="ic">🧲</div>
+        <h3>Captação e contratação de corretores</h3>
+        <p>Encontramos, abordamos e acompanhamos profissionais (corretores CRECI e novos talentos), com CRM Kanban, sites de currículo, integração com CRECI e Instagram — e IA que conversa e qualifica.</p>
+      </div>
+      <div class="card">
+        <div class="tag">Vendas</div>
+        <div class="ic">⚡</div>
+        <h3>Distribuição e gestão de leads de venda</h3>
+        <p>Seus leads de cliente (Meta, mala direta, portais) caem numa <b>fila compartilhada</b> e são distribuídos em rodízio pros corretores — que recebem e <b>abordam na hora</b>. Com controle de quantos foram atendidos.</p>
+      </div>
+      <div class="card">
+        <div class="tag">Operação</div>
+        <div class="ic">🛠️</div>
+        <h3>Operação completa, gerenciada</h3>
+        <p>A RH IMOB toca a geração, a abordagem, a triagem e a entrega — você recebe o profissional (ou o cliente) pronto pra avançar, com relatórios da operação.</p>
+      </div>
+      <div class="card">
+        <div class="tag">Tecnologia</div>
+        <div class="ic">🤖</div>
+        <h3>Automação e IA sob medida</h3>
+        <p>Subir CSV ou ligar uma planilha, criar o fluxo, a ferramenta executa. A IA classifica a resposta e responde por etapa do funil. Personalizável — e não só pro imobiliário.</p>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="motor"><div class="wrap">
+    <h2 style="color:#fff">Um motor, muitos usos</h2>
+    <p class="sub" style="color:#cebbf2">Da entrada do lead ao relacionamento, no automático — com você no comando.</p>
+    <div class="steps">
+      <div class="step"><span>1</span>Ingestão (CSV / planilha / portais)</div>
+      <div class="step"><span>2</span>Fila e distribuição</div>
+      <div class="step"><span>3</span>Abordagem 1-a-1</div>
+      <div class="step"><span>4</span>IA responde por etapa</div>
+      <div class="step"><span>5</span>CRM Kanban + métricas</div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <div class="cta-final">
+      <h2>Vamos montar a sua operação?</h2>
+      <p>Conte o seu cenário — contratação, leads de venda, ou os dois. A gente desenha a solução e você vê rodando.</p>
+      <a class="btn" style="background:#fff;color:var(--roxo-700)" href="https://wa.me/5511978725515" target="_blank" rel="noopener">Falar com a RH IMOB</a>
+    </div>
+  </div></section>
+
+  <footer>RH IMOB — soluções de automação e IA para o mercado imobiliário · <a href="/">rhimob.com.br</a></footer>
+</body>
+</html>
