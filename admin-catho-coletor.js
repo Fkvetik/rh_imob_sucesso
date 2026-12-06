@@ -3344,6 +3344,20 @@ function fpNomeOp(login) {
   const u = (USUARIOS_COLETOR_CACHE || []).find(x => x.login === login);
   return (u && (u.nome_operador || u.login)) || login;
 }
+// Empresa JÁ cadastrada do operador (pra {empresa} na mensagem): usa o empresa_msg
+// dele; senão deriva do nome da conta vinculada. O admin não precisa digitar.
+function fpEmpresaDoOperador(login) {
+  const u = (USUARIOS_COLETOR_CACHE || []).find(x => x.login === login);
+  if (!u) return "";
+  if (u.empresa_msg && u.empresa_msg.trim()) return u.empresa_msg.trim();
+  const n = typeof nomeDaConta === "function" ? nomeDaConta(u.conta_id_plataforma) : "";
+  return (n && n !== "—" && n !== u.conta_id_plataforma) ? n : "";
+}
+function fpAutoEmpresa() {
+  if (!$("fpEmpresa")) return;
+  const emp = fpEmpresaDoOperador($("fpOperador") && $("fpOperador").value);
+  $("fpEmpresa").value = emp; // vem do cadastro do operador (automático)
+}
 function fpPoolRender() {
   const box = $("fpPoolChips"); if (!box) return;
   box.innerHTML = _fpPool.map(lg =>
@@ -3441,8 +3455,7 @@ function fpEditar(id) {
   $("fpColProf").value = f.col_profissao || "";
   $("fpColInt").value = f.col_interesse || "";
   $("fpLinkVaga").value = f.link_vaga || "";
-  const uOp = (USUARIOS_COLETOR_CACHE || []).find(x => x.login === f.login_destino);
-  $("fpEmpresa").value = (uOp && uOp.empresa_msg) || "";
+  $("fpEmpresa").value = fpEmpresaDoOperador(f.login_destino);
   $("fpAtivo").checked = f.ativo !== false;
   $("btnFpSalvar").textContent = "💾 Salvar alterações";
   $("fpMsg").textContent = "Editando “" + (f.nome || "fonte") + "”. Altere e salve.";
@@ -3508,6 +3521,7 @@ $("btnFpLimpar")?.addEventListener("click", fpLimparForm);
 $("fpModo")?.addEventListener("change", fpModoToggle);
 $("btnFpPoolAdd")?.addEventListener("click", fpPoolAdd);
 $("fpOperador")?.addEventListener("focus", fpPreencherOperadores);
+$("fpOperador")?.addEventListener("change", fpAutoEmpresa);
 
 // ===== Máquinas (sinal de vida das extensões — SQL SAUDE_1) =====
 let MAQUINAS_INTERVAL = null;
